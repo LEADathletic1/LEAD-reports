@@ -1,9 +1,10 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" class="theme-darkweb">
 <head>
 <meta charset="utf-8">
 <title>LEAD Report Builder</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.4.1/papaparse.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
   @font-face {
     font-family: 'Barlow SC';
@@ -27,7 +28,7 @@
   }
 
   :root {
-    --accent: #B8933D;
+    --accent: #C19B32;
     --accent-dark: #8C6D25;
     --accent-light: #F3E9D2;
     --black: #111111;
@@ -69,6 +70,12 @@
     margin-bottom: 2px;
     color: #FFFFFF;
   }
+  .header-lumin {
+    display: inline-flex; align-items: center; gap: 9px; cursor: pointer;
+    margin-top: 10px; text-transform: uppercase; letter-spacing: 0.5px;
+  }
+  .header-lumin .switch-label { color: #FFFFFF; }
+  #exportPanel .action-row .btn { flex: 1 1 0; padding: 13px 10px; font-size: 20px; text-align: center; }
   .app-subtitle {
     font-weight: 500;
     font-size: 12.5px;
@@ -82,11 +89,17 @@
     gap: 14px;
     margin-bottom: 26px;
   }
+  #leftColumnWrap > #exportPanel, #brandingColumnWrap > #brandingPanel { flex: 1 1 auto; }
   @media (max-width: 820px) {
     .controls { grid-template-columns: 1fr; }
   }
   .panel { background: white; border: 1px solid var(--line); border-radius: 8px; padding: 16px 18px; }
   .report-type-panel { margin-bottom: 14px; }
+  .top-panels-row { display: flex; align-items: stretch; gap: 14px; }
+  .top-panels-row > .panel { flex: 1 1 0; min-width: 0; margin-bottom: 14px; }
+  @media (max-width: 820px) {
+    .top-panels-row { flex-direction: column; }
+  }
   .panel select {
     width: 100%;
     font-family: 'Barlow SC', Arial, sans-serif;
@@ -98,6 +111,9 @@
     color: var(--black);
   }
   .option-box-row { display: flex; flex-wrap: wrap; gap: 8px; }
+  /* Population sort: three equal buttons on one line, spanning the same width as the two above */
+  .team-sort-row { flex-wrap: nowrap; }
+  .team-sort-row .option-box { flex: 1 1 0; min-width: 0; padding: 14px 6px; }
   .option-box {
     position: relative;
     flex: 1 1 100px;
@@ -125,7 +141,7 @@
   }
   .panel-toggle-dropdown { margin-top: 10px; }
   .panel h3 {
-    font-size: 40px;
+    font-size: 35px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.8px;
@@ -164,6 +180,32 @@
     padding: 2px; background: #FCFBF9; cursor: pointer;
   }
   .color-row input[type=text] { flex: 1; }
+  .color-row { position: relative; }
+  .cp-pop {
+    display: none; position: absolute; z-index: 80; top: calc(100% + 6px); left: 0;
+    width: 232px; padding: 12px; background: #FFFFFF;
+    border: 1px solid #D3D0C7; border-radius: 6px;
+  }
+  .cp-pop.open { display: block; }
+  .cp-sv { position: relative; width: 100%; height: 130px; border-radius: 3px; cursor: crosshair; touch-action: none; }
+  .cp-sv-thumb {
+    position: absolute; width: 14px; height: 14px; margin: -7px 0 0 -7px;
+    border: 2px solid #FFFFFF; border-radius: 50%; box-sizing: border-box;
+    outline: 1px solid rgba(0,0,0,0.55); pointer-events: none;
+  }
+  .cp-hue {
+    display: block; width: 100%; height: 12px; margin: 12px 0 0; padding: 0; border-radius: 6px;
+    -webkit-appearance: none; appearance: none; cursor: pointer;
+    background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  }
+  .cp-hue::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 14px; height: 14px; border-radius: 50%;
+    background: #FFFFFF; border: 1px solid rgba(0,0,0,0.55);
+  }
+  .cp-hue::-moz-range-thumb { width: 12px; height: 12px; border-radius: 50%; background: #FFFFFF; border: 1px solid rgba(0,0,0,0.55); }
+  .cp-hex-row { display: flex; align-items: center; gap: 8px; margin-top: 12px; }
+  .cp-hex-row label { margin-bottom: 0; }
+  .cp-hex-row .cp-hex { text-transform: uppercase; letter-spacing: 0.5px; }
   .swatch-row { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
   .swatch {
     position: relative;
@@ -277,6 +319,7 @@
     background: none; border: none; padding: 0; font-family: 'Barlow SC', Arial, sans-serif;
   }
   .template-link:hover { color: var(--black); }
+  .sampleZipBtn { margin-left: auto; margin-right: 6px; }
 
   /* ---------------- Report (printable) ---------------- */
   .report-wrap {
@@ -352,6 +395,19 @@
   .pct-good { color: #3E7B3F; font-weight: 700; }
   .pct-mid { color: var(--accent-dark); font-weight: 700; }
   .pct-low { color: #A33A2F; font-weight: 700; }
+  .lr-flag {
+    display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 3px;
+    font-size: 8.5px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase;
+    vertical-align: 1px; color: #111111;
+  }
+  .lr-flag.green { background: #4caf51; }
+  .lr-flag.yellow { background: #ffeb3a; }
+  .lr-flag.red { background: #f44336; }
+  /* IMTP athlete asymmetry stat box: standard box with a flag-colored outline
+     inside its edges, 2px to match the printed chart line */
+  .stat-box.lr-box.green { box-shadow: inset 0 0 0 2px #4caf51; }
+  .stat-box.lr-box.yellow { box-shadow: inset 0 0 0 2px #ffeb3a; }
+  .stat-box.lr-box.red { box-shadow: inset 0 0 0 2px #f44336; }
   .sub { display: block; font-size: 9.5px; color: var(--gray); font-weight: 500; }
   .delta-cell.up { color: #3E7B3F; font-weight: 700; }
   .delta-cell.down { color: #A33A2F; font-weight: 700; }
@@ -509,6 +565,7 @@
     text-transform: uppercase; color: var(--gray); margin-top: 3px;
   }
   .cmj-hist-note { font-size: 9px; color: var(--gray); margin-top: 4px; font-style: italic; }
+  .cmj-notes-footnote.cmj-fv-footnote { margin-top: 4px; padding-top: 0; border-top: none; }
   .cmj-notes-footnote {
     margin-top: 10px; padding-top: 8px; border-top: 0.75px solid var(--line);
     font-size: 9.5px; color: var(--gray); font-style: italic;
@@ -758,6 +815,7 @@
     @page { size: letter; margin: 0.25in; }
   }
 </style>
+<link rel="stylesheet" href="theme-darkweb.css">
 </head>
 <body>
 <div id="chargeFlash" aria-hidden="true"></div>
@@ -767,28 +825,51 @@
     <div class="app-header-right">
       <div class="app-title">LEAD Report Builder</div>
       <div class="app-subtitle">Instant coach-ready reports</div>
+      <label class="switch-row header-lumin">
+        <span class="switch">
+          <input type="checkbox" id="luminModeToggle">
+          <span class="switch-track"><span class="switch-thumb"></span></span>
+          <span class="switch-spark" id="switchSpark" aria-hidden="true"></span>
+        </span>
+        <span class="switch-label">Lumin Mode</span>
+      </label>
     </div>
   </div>
 
   <div class="panel report-type-panel no-print">
     <h3>Report Type</h3>
     <div class="field" style="margin-bottom:0;">
-      <label for="reportCategory">Choose a report</label>
-      <select id="reportCategory">
-        <option value="force_category" selected>Force Reports - Hawkin Dynamics</option>
+      <label>Choose a report</label>
+      <select id="reportCategory" style="display:none;" aria-hidden="true" tabindex="-1">
+        <option value="force_category" selected>Force Reports - Hawkin Dynamics / VALD</option>
         <option value="speed_category">Speed Reports - Lumin Sports</option>
         <option value="training_summary">Team Training Reports - Lumin Sports</option>
       </select>
+      <div class="option-box-row" id="reportCategoryOptions">
+        <label class="option-box">
+          <input type="radio" name="reportCategoryChoice" value="force_category" checked>
+          Force Reports<br>Hawkin Dynamics / VALD
+        </label>
+        <label class="option-box">
+          <input type="radio" name="reportCategoryChoice" value="speed_category">
+          Speed Reports<br>Lumin Sports
+        </label>
+        <label class="option-box">
+          <input type="radio" name="reportCategoryChoice" value="training_summary">
+          Team Training Reports<br>Lumin Sports
+        </label>
+      </div>
     </div>
   </div>
 
-  <div class="panel no-print" id="testTypePanel" style="display:none; margin-bottom:14px;">
+  <div class="top-panels-row no-print">
+  <div class="panel no-print" id="testTypePanel" style="display:none;">
     <h3>Test Type</h3>
     <div class="option-box-row" id="testTypeOptions"></div>
   </div>
 
-  <div class="panel no-print" id="reportScopePanel" style="display:none; margin-bottom:14px;">
-    <h3>Report Population</h3>
+  <div class="panel no-print" id="reportScopePanel" style="display:none;">
+    <h3>Population</h3>
     <div class="option-box-row">
       <label class="option-box">
         <input type="radio" name="reportScope" id="scopeAthlete" value="athlete">
@@ -799,6 +880,25 @@
         Team Report
       </label>
     </div>
+    <div id="teamSortRow" style="display:none; margin-top:12px;">
+      <!-- Label sits in its own .field so the .field label style doesn't reach the option boxes -->
+      <div class="field" style="margin-bottom:0;"><label>Organize By</label></div>
+      <div class="option-box-row team-sort-row">
+        <label class="option-box">
+          <input type="radio" name="teamSort" value="alpha">
+          Last Name
+        </label>
+        <label class="option-box">
+          <input type="radio" name="teamSort" value="recent" checked>
+          Last Test
+        </label>
+        <label class="option-box">
+          <input type="radio" name="teamSort" value="bestEver">
+          Best Test
+        </label>
+      </div>
+    </div>
+  </div>
   </div>
 
   <div class="panel no-print" id="cmjTeamTestPanel" style="display:none; margin-bottom:14px;">
@@ -814,24 +914,26 @@
       </label>
       <label class="option-box">
         <input type="radio" name="cmjTeamTest" value="peakPower">
-        Peak Power Score (W/kg)
+        Relative Peak Power
       </label>
       <label class="option-box">
         <input type="radio" name="cmjTeamTest" value="mrsi">
-        Movement Efficiency Score (mRSI)
+        mRSI
       </label>
     </div>
   </div>
 
   <div class="controls no-print" id="controlsWrap">
+    <div id="leftColumnWrap" style="display:flex; flex-direction:column; gap:14px;">
     <div class="panel" id="rosterDataPanel">
-      <h3>Roster Data</h3>
+      <h3>Session Data</h3>
       <div class="field">
         <label>Find this in: Lumin Sports → Reports → Session Attendance → select group, program &amp; date range → Export CSV</label>
       </div>
       <div class="field">
         <div class="field-header-row">
-          <label>Period 1 CSV <span id="p1RequiredTag">(required)</span></label>
+          <label>Period 1 CSV</label>
+          <button type="button" class="template-link sampleZipBtn" id="sampleRosterZipBtn">Download Sample CSVs</button>
           <button type="button" class="template-link" id="rosterTemplateBtn">Download CSV Template</button>
         </div>
         <div class="dropzone" id="dz1">
@@ -875,13 +977,14 @@
 
     <div id="speedColumnWrap" style="display:none; flex-direction:column; gap:14px;">
     <div class="panel" id="speedDataPanel">
-      <h3>Speed Testing Data</h3>
+      <h3>Speed Data</h3>
       <div class="field">
         <label id="speedSourceLabel"></label>
       </div>
       <div class="field">
         <div class="field-header-row">
-          <label>Physical Testing Report CSV <span>(required)</span></label>
+          <label>Physical Testing Report CSV</label>
+          <button type="button" class="template-link sampleZipBtn" id="sampleSpeedZipBtn">Download Sample CSVs</button>
           <button type="button" class="template-link" id="speedTemplateBtn">Download CSV Template</button>
         </div>
         <div class="dropzone" id="dzSpeed">
@@ -937,19 +1040,20 @@
     <div class="panel" id="forceDataPanel">
       <h3>Force Data</h3>
       <div class="field">
-        <label>Find This In: Hawkin Cloud → Select Athlete → Tests → Export Tests</label>
+        <label id="forceFindThisIn">Locate in Hawkin Cloud: Select Athlete → Tests → Export Tests</label>
       </div>
       <div class="field">
         <div class="field-header-row">
-          <label>Hawkin CMJ Export CSV <span>(required)</span></label>
+          <button type="button" class="template-link sampleZipBtn" id="sampleCmjZipBtn">Download Sample CSVs</button>
           <button type="button" class="template-link" id="cmjTemplateBtn">Download CSV Template</button>
         </div>
         <div class="dropzone" id="dzForce">
           <div class="dz-title">Drop CSV here or click to browse</div>
-          <div class="dz-sub">Hawkin Dynamics Countermovement Jump export - one row per test</div>
+          <div class="dz-sub">Hawkin or VALD CSV files accepted</div>
           <div class="dz-file" id="dzForceFile"></div>
           <input type="file" id="fileForce" accept=".csv">
         </div>
+        <div class="hint" id="forceSourceLabel" style="display:none;"></div>
       </div>
       <div class="field">
         <div class="panel-toggle-row">
@@ -973,7 +1077,6 @@
         <select id="forceAthleteSelect"></select>
       </div>
       <div class="hint">Start and end auto-fill from the CSV's first and last test dates - adjust either to filter which tests are included. Same-day jumps: best attempt used.</div>
-      <div style="height:70px;" id="forceSpacer"></div>
     </div>
 
     <div class="panel" id="cmjCompareToPanel">
@@ -1006,6 +1109,15 @@
     </div>
     </div>
 
+    <div class="panel" id="exportPanel">
+      <h3>Export</h3>
+      <div class="action-row">
+        <button class="btn" id="printBtn">Print Report</button>
+        <button class="btn" id="saveBtn">Save Report</button>
+      </div>
+    </div>
+    </div>
+
     <div id="brandingColumnWrap" style="display:flex; flex-direction:column; gap:14px;">
     <div class="panel" id="brandingPanel">
       <h3>Branding</h3>
@@ -1017,27 +1129,17 @@
         <label for="teamName" id="teamNameLabel">Team Name</label>
         <input type="text" id="teamName" placeholder="e.g. West Park Baseball">
       </div>
-      <div class="field">
+      <div class="field" style="margin-bottom:22px;">
         <label for="coachName">Coach Name (optional)</label>
         <input type="text" id="coachName" placeholder="e.g. Coach Smith">
       </div>
-      <div class="field">
+      <div class="field" style="margin-bottom:22px;">
         <label for="accentHex">Accent Color</label>
         <div class="color-row">
-          <input type="color" id="accentPicker" value="#B8933D">
-          <input type="text" id="accentHex" value="#B8933D">
+          <input type="color" id="accentPicker" value="#C19B32">
+          <input type="text" id="accentHex" value="#C19B32">
         </div>
         <div class="swatch-row" id="presetSwatches"></div>
-      </div>
-      <div class="field">
-        <label class="switch-row">
-          <span class="switch">
-            <input type="checkbox" id="luminModeToggle">
-            <span class="switch-track"><span class="switch-thumb"></span></span>
-            <span class="switch-spark" id="switchSpark" aria-hidden="true"></span>
-          </span>
-          <span class="switch-label">Lumin Mode</span>
-        </label>
       </div>
       <div class="field">
         <label>Brand Logo</label>
@@ -1053,14 +1155,6 @@
       </div>
     </div>
 
-    <div class="panel" id="exportPanel">
-      <h3>Export</h3>
-      <div class="action-row">
-        <button class="btn" id="printBtn">Print Report</button>
-        <button class="btn" id="saveBtn">Save Report</button>
-      </div>
-      <div class="hint">Print Report: choose Save as PDF in the print dialog. Save Report: downloads a PDF copy of this report directly.</div>
-    </div>
     </div>
   </div>
 
@@ -1131,7 +1225,7 @@
 <script>
 const NAME_OVERRIDES = {};
 const PRESETS = [
-  { hex: '#B8933D', name: 'LEAD Gold' },
+  { hex: '#C19B32', name: 'LEAD Gold' },
   { hex: '#b72027', name: 'Sierra College' },
   { hex: '#773141', name: 'Woodcreek/Whitney' },
   { hex: '#badcee', name: 'Oakmont' },
@@ -1158,6 +1252,31 @@ const SPEED_TEST_NAMES = {
   speed30: '30 yard sprint',
   agility: '5-10-5 agility test',
 };
+// Other names coaches use for the same test in Lumin. Compared lowercase with
+// spaces collapsed, so capitalization and double spaces don't matter.
+const SPEED_TEST_ALIASES = {
+  speed10: [
+    '10 yard acceleration', '10 yard dash', '10 yard speed test', '10 yard sprint',
+    '10 yard sprint (1 yard build)', '10 yard', '10 yard time', '10 yard split',
+    '10 yard run', '10 yd dash', '10 yd sprint', '10 yard accel',
+  ],
+  speed30: [
+    '30 yard sprint', '30 yard dash', '30 yard speed test', '30 yard', '30 yard time',
+    '30 yard split', '30 yard run', '30 yard acceleration', '30 yard accel',
+  ],
+};
+
+function normSpeedTestName(name) {
+  return String(name || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+// True when a CSV "Test" value is the given canonical test (SPEED_TEST_NAMES value).
+function isSpeedTest(rawTest, testName) {
+  const test = normSpeedTestName(rawTest);
+  if (test === testName) return true;
+  const key = Object.keys(SPEED_TEST_NAMES).find(k => SPEED_TEST_NAMES[k] === testName);
+  return !!(key && SPEED_TEST_ALIASES[key] && SPEED_TEST_ALIASES[key].includes(test));
+}
 const SPEED_TEST_LABELS = {
   speed10: '10-Yard Acceleration',
   speed30: '30-Yard Sprint',
@@ -1172,6 +1291,7 @@ const REPORT_TITLES = {
   speed30: 'Speed Report – 30 Yard Sprint',
   agility: 'Speed Report – 5-10-5 Agility',
   force: 'CMJ Profile Report',
+  imtp: 'IMTP Report',
 };
 
 function toNum(v) {
@@ -1308,7 +1428,7 @@ function setLuminMode(on, { persist = true, skipClass = false } = {}) {
     picker.value = LUMIN_ACCENT;
     if (!skipClass) applyAccent(LUMIN_ACCENT);
   } else {
-    const restore = setLuminMode._priorAccent || '#B8933D';
+    const restore = setLuminMode._priorAccent || '#C19B32';
     setLuminMode._priorAccent = null;
     hexInput.value = restore;
     picker.value = restore;
@@ -1344,8 +1464,7 @@ function parseSpeedRows(rawRows, testName) {
   const { start, end } = getSpeedDateBounds();
   const out = [];
   for (const r of rawRows) {
-    const test = String(r['Test'] || '').trim().toLowerCase();
-    if (test !== testName) continue;
+    if (!isSpeedTest(r['Test'], testName)) continue;
     const name = cleanName(r['Athlete']);
     if (!name || excludeSet.has(name.toLowerCase())) continue;
 
@@ -1386,8 +1505,7 @@ function getUntestedSpeedAthletes(rawRows, testName) {
   const tested = new Set();
   const seen = new Set();
   for (const r of rawRows) {
-    const test = String(r['Test'] || '').trim().toLowerCase();
-    if (test !== testName) continue;
+    if (!isSpeedTest(r['Test'], testName)) continue;
     const name = cleanName(r['Athlete']);
     if (!name || excludeSet.has(name.toLowerCase())) continue;
     seen.add(name);
@@ -1408,6 +1526,52 @@ function rankSpeed(athletes) {
   const sorted = [...athletes].sort((a, b) => a.current - b.current || a.best - b.best);
   sorted.forEach((a, i) => a.Rank = i + 1);
   return sorted;
+}
+
+// Team list order (Population panel): "recent" (most recent test, the
+// default), "bestEver" (best test on file) or "alpha" (last name A-Z).
+// Leader / average stat boxes always use the most recent test.
+function getTeamSort() {
+  const el = document.querySelector('input[name="teamSort"]:checked');
+  return el ? el.value : 'recent';
+}
+
+function lastNameKey(name) {
+  const parts = String(name || '').trim().split(/\s+/);
+  return parts[parts.length - 1] || '';
+}
+
+function compareByLastName(a, b) {
+  return lastNameKey(a).localeCompare(lastNameKey(b), undefined, { sensitivity: 'base' }) ||
+    String(a).localeCompare(String(b), undefined, { sensitivity: 'base' });
+}
+
+// `athletes` arrive ranked by most recent test. For "bestEver" the list is
+// re-ranked by bestOf(a) (copies, so Rank badges match the new order); for
+// "alpha" the most-recent ranks are kept and only the order changes.
+function orderForTeamList(athletes, bestOf, higherIsBetter) {
+  const mode = getTeamSort();
+  if (mode === 'alpha') return [...athletes].sort((a, b) => compareByLastName(a.Athlete, b.Athlete));
+  if (mode !== 'bestEver') return athletes;
+  const val = a => { const v = bestOf(a); return Number.isFinite(v) ? v : null; };
+  return athletes
+    .map((a, i) => ({ a, i, v: val(a) }))
+    .sort((x, y) => (x.v === null) - (y.v === null) ||
+      (higherIsBetter ? y.v - x.v : x.v - y.v) || x.i - y.i)
+    .map(({ a }, i) => ({ ...a, Rank: i + 1 }));
+}
+
+// Rewrites a team subtitle ("...Ranked by Current X (Highest First)") for the
+// chosen list order.
+function teamSortSubtitle(text) {
+  const mode = getTeamSort();
+  if (mode === 'bestEver') return text.replace(/Ranked by (Current|Most Recent) /, 'Ranked by Best ');
+  if (mode === 'alpha') return text.replace(/ \((Fastest|Highest) First\)$/, '') + '\u00a0\u00a0//\u00a0\u00a0Listed A\u2013Z by Last Name';
+  return text;
+}
+
+function teamSortFootnote(text) {
+  return getTeamSort() === 'bestEver' ? text.replace(/^Ranked by most recent test (time|day)/, 'Ranked by best test on file') : text;
 }
 
 function fmtDateShort(iso) {
@@ -1474,17 +1638,23 @@ function sparkline(points, opts = {}) {
   return `<svg viewBox="0 0 ${W} ${H}" width="100%" height="${H}">${fill.defs}${fill.area}${line}${dots}</svg>`;
 }
 
-function sparklineBig(points) {
+function sparklineBig(points, opts = {}) {
   const W = 680, H = 190, padX = 30, padY = 26, bottomLabelSpace = 22;
   const values = points.map(p => p.value);
   let minV = Math.min(...values), maxV = Math.max(...values);
+  // opts.minSpan: smallest y-range shown, so tiny changes stay visually small.
+  if (opts.minSpan && maxV - minV < opts.minSpan) {
+    const mid = (minV + maxV) / 2;
+    minV = mid - opts.minSpan / 2; maxV = mid + opts.minSpan / 2;
+  }
   if (minV === maxV) { minV -= 0.05; maxV += 0.05; }
   const n = points.length;
   const xStep = n > 1 ? (W - 2 * padX) / (n - 1) : 0;
   const plotH = H - padY - bottomLabelSpace;
   const coords = points.map((p, i) => {
     const x = n > 1 ? padX + i * xStep : W / 2;
-    const y = padY + ((p.value - minV) / (maxV - minV)) * (plotH - padY);
+    const frac = opts.higherIsBetter ? (maxV - p.value) / (maxV - minV) : (p.value - minV) / (maxV - minV);
+    const y = padY + frac * (plotH - padY);
     return { x, y, p };
   });
   const poly = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
@@ -1495,7 +1665,7 @@ function sparklineBig(points) {
     const r = isLast ? 5 : 3.2;
     const dotColor = isLast ? 'var(--accent)' : 'var(--accent-dark)';
     dots += `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="${r}" style="fill:${dotColor};" />`;
-    labels += `<text x="${c.x.toFixed(1)}" y="${(c.y - 11).toFixed(1)}" text-anchor="middle" style="font-family:'Barlow SC';font-size:11px;font-weight:700;fill:var(--black);">${c.p.value.toFixed(2)}</text>`;
+    labels += `<text x="${c.x.toFixed(1)}" y="${(c.y - 11).toFixed(1)}" text-anchor="middle" style="font-family:'Barlow SC';font-size:11px;font-weight:700;fill:var(--black);">${opts.formatValue ? opts.formatValue(c.p.value) : c.p.value.toFixed(2)}</text>`;
     labels += `<text x="${c.x.toFixed(1)}" y="${H - 6}" text-anchor="middle" style="font-family:'Barlow SC';font-size:9.5px;fill:var(--gray);">${fmtDateShort(c.p.date)}</text>`;
   });
   const line = n > 1
@@ -1620,20 +1790,22 @@ function renderSpeedTeamView(reportType, athletes) {
 
   document.getElementById('statStrip').innerHTML = `
     <div class="stat-box"><div class="num">${testedCount}</div><div class="label">Athletes Tested</div></div>
-    <div class="stat-box"><div class="num">${testedCount ? avgCurrent.toFixed(2) + 's' : '-'}</div><div class="label">Team Avg Current Time</div></div>
+    <div class="stat-box"><div class="num">${testedCount ? avgCurrent.toFixed(2) + 's' : '-'}</div><div class="label">Team Current Avg Time</div></div>
     <div class="stat-box"><div class="num">${fastest ? fastest.current.toFixed(2) + 's' : '-'}</div><div class="label">${fastest ? 'Leader - ' + fastest.Athlete : 'Leader'}</div></div>
     <div class="stat-box"><div class="num">${improved ? improved.delta.toFixed(2) + 's' : '-'}</div><div class="label">${improved ? 'Most Improved - ' + improved.a.Athlete : 'Most Improved'}</div></div>
   `;
 
   let html = `<thead><tr>
     <th style="width:6%;">Rank</th>
-    <th style="width:26%;">Athlete</th>
-    <th class="num" style="width:14%;">Current Time</th>
+    <th style="width:24%;">Athlete</th>
+    <th class="num" style="width:14%;">Tests Recorded</th>
+    <th class="num" style="width:14%;">First Time</th>
+    <th class="num" style="width:14%;">Last Time</th>
     <th class="num" style="width:14%;">Best Time</th>
-    <th class="num" style="width:12%;">Tests Taken</th>
     <th class="num" style="width:14%;">Change</th>
   </tr></thead><tbody>`;
-  for (const a of athletes) {
+  const listed = orderForTeamList(athletes, a => a.best, false);
+  for (const a of listed) {
     const delta = a.testsCount >= 2 ? a.current - a.first : null;
     let deltaCell = '<span class="sub">-</span>';
     if (delta !== null) {
@@ -1644,9 +1816,10 @@ function renderSpeedTeamView(reportType, athletes) {
     html += `<tr class="${a.Rank <= 3 ? 'top3' : ''}">
       <td><span class="rank-badge ${a.Rank <= 3 ? 'gold' : ''}">${a.Rank}</span></td>
       <td>${a.Athlete}</td>
+      <td class="num">${a.testsCount}</td>
+      <td class="num">${a.first.toFixed(2)}s</td>
       <td class="num">${a.current.toFixed(2)}s</td>
       <td class="num">${a.best.toFixed(2)}s</td>
-      <td class="num">${a.testsCount}</td>
       <td class="num">${deltaCell}</td>
     </tr>`;
   }
@@ -1655,11 +1828,12 @@ function renderSpeedTeamView(reportType, athletes) {
   // here yet.
   if (reportType !== 'agility' && speedData) {
     const untested = getUntestedSpeedAthletes(speedData.rows, SPEED_TEST_NAMES[reportType]);
+    if (getTeamSort() === 'alpha') untested.sort(compareByLastName);
     for (const name of untested) {
       html += `<tr>
         <td><span class="sub">-</span></td>
         <td>${name}</td>
-        <td colspan="4" class="roster-no-test">No test on file</td>
+        <td colspan="5" class="roster-no-test">No test on file</td>
       </tr>`;
     }
   }
@@ -1667,9 +1841,9 @@ function renderSpeedTeamView(reportType, athletes) {
   document.getElementById('rosterTable').innerHTML = html;
 
   const label = SPEED_TEST_LABELS[reportType];
-  document.getElementById('outSubtitle').textContent = `Team Summary  //  Ranked by Current ${label} Time (Fastest First)`;
-  document.getElementById('footnote').textContent =
-    'Ranked by most recent test time, fastest first. "Change" compares the most recent test to each athlete\'s first test on file; athletes with only one test show no change value.';
+  document.getElementById('outSubtitle').textContent = teamSortSubtitle(`Team Summary  //  Ranked by Current ${label} Time (Fastest First)`);
+  document.getElementById('footnote').textContent = teamSortFootnote(
+    'Ranked by most recent test time, fastest first. "Change" compares the most recent test to each athlete\'s first test on file; athletes with only one test show no change value.');
 
   const cardsWrap = document.getElementById('speedCards');
   cardsWrap.style.display = 'flex';
@@ -1679,7 +1853,7 @@ function renderSpeedTeamView(reportType, athletes) {
   const sharedRange = axisMode === 'team' ? teamSharedRange(athletes.map(a => a.points)) : null;
 
   let cardsHtml = '';
-  for (const a of athletes) {
+  for (const a of listed) {
     const delta = a.testsCount >= 2 ? a.current - a.first : null;
     let deltaHtml = '<div class="s-card-delta flat">Single test on file</div>';
     if (delta !== null) {
@@ -1866,9 +2040,9 @@ function cmToInches(cm) {
 // comparing two real exports where the day fell in different slot positions.
 // Detected once per file: if any date's second slot is > 12 it can only be a
 // day, so the file is month-first; if any date's first slot is > 12 the file
-// is day-first. Falls back to day-first (the originally-documented default)
+// is day-first. Falls back to `fallback` (day-first unless told otherwise)
 // when every date in the file is ambiguous (both slots <= 12).
-function detectHawkinDateFormat(rawRows) {
+function detectHawkinDateFormat(rawRows, fallback = 'DMY') {
   let firstGT12 = false;
   let secondGT12 = false;
   for (const r of rawRows) {
@@ -1880,7 +2054,31 @@ function detectHawkinDateFormat(rawRows) {
     if (b > 12) secondGT12 = true;
   }
   if (secondGT12 && !firstGT12) return 'MDY';
-  return 'DMY';
+  if (firstGT12 && !secondGT12) return 'DMY';
+  return fallback;
+}
+
+// When every date in a file is ambiguous, the Hawkin export's file name settles
+// it: it carries the export range as MM_DD_YY-MM_DD_YY. Whichever reading puts
+// every row inside that range wins; otherwise `fallback` is used.
+function resolveHawkinDateFormat(rawRows, fallback = 'DMY') {
+  const detected = detectHawkinDateFormat(rawRows, null);
+  if (detected) return detected;
+  const filename = forceData && forceData.rows === rawRows ? forceData.filename : '';
+  const m = String(filename || '').match(/(\d{2})_(\d{2})_(\d{2})-(\d{2})_(\d{2})_(\d{2})/);
+  if (m) {
+    const lo = `20${m[3]}-${m[1]}-${m[2]}`;
+    const hi = `20${m[6]}-${m[4]}-${m[5]}`;
+    const fits = (fmt) => rawRows.every(r => {
+      const d = parseHawkinDateTime(r['Date'], '', fmt);
+      return !d || (d.date >= lo && d.date <= hi);
+    });
+    const mdy = fits('MDY');
+    const dmy = fits('DMY');
+    if (mdy && !dmy) return 'MDY';
+    if (dmy && !mdy) return 'DMY';
+  }
+  return fallback;
 }
 
 function parseHawkinDateTime(dateStr, timeStr, format) {
@@ -1900,13 +2098,20 @@ function getForceDateBounds() {
 }
 
 function parseCmjRows(rawRows) {
+  if (detectForceSource(rawRows) === 'vald') return parseValdCmjRows(rawRows);
   const { start, end } = getForceDateBounds();
   const excludeSet = getExcludeSet('forceExcludeNames');
-  const dateFormat = detectHawkinDateFormat(rawRows);
+  const dateFormat = resolveHawkinDateFormat(rawRows);
+  // Every chart uses standard CMJ trials only. Arm-swing and combo segments are
+  // a different movement and inflate jump height. A file with no Segment column
+  // at all can't be filtered, so it is used as-is.
+  const hasSegment = rawRows.length > 0 && 'Segment' in rawRows[0];
   const rows = [];
   for (const r of rawRows) {
     const excludedFlag = String(r['Excluded'] || '').trim().toLowerCase();
     if (excludedFlag && excludedFlag !== 'false' && excludedFlag !== 'nan') continue;
+    const standard = isStandardCmjSegment(r['Segment']);
+    if (hasSegment && !standard) continue;
     const dt = parseHawkinDateTime(r['Date'], r['Time'], dateFormat);
     if (!dt) continue;
     if (start && dt.date < start) continue;
@@ -1918,6 +2123,7 @@ function parseCmjRows(rawRows) {
       date: dt.date,
       sortKey: dt.sortKey,
       segment: String(r['Segment'] || ''),
+      standard,
       jumpHeight: toNum(r['Jump Height']),
       peakPower: toNum(r['Peak Relative Propulsive Power']),
       mrsi: toNum(r['mRSI']),
@@ -1925,6 +2131,110 @@ function parseCmjRows(rawRows) {
       propVelocity: toNum(r['Avg. Propulsive Velocity']),
       brakeForce: toNum(r['Avg. Relative Braking Force']),
       brakeVelocity: toNum(r['Avg. Braking Velocity']),
+    });
+  }
+  rows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  return rows;
+}
+
+/* ---- VALD ForceDecks: translated into the same row shape parseCmjRows returns ---- */
+// VALD headers carry trailing spaces and the file starts with a UTF-8 BOM.
+function normCsvKey(k) {
+  return String(k).replace(/^\uFEFF/, '').trim();
+}
+
+function normalizeRowKeys(r) {
+  const out = {};
+  for (const k of Object.keys(r)) out[normCsvKey(k)] = r[k];
+  return out;
+}
+
+function isValdCmjHeaders(keys) {
+  return keys.includes('Test Type') && keys.includes('Reps') && keys.some(k => k.startsWith('Jump Height'));
+}
+
+function detectForceSource(rawRows) {
+  const first = rawRows && rawRows[0];
+  if (!first) return 'hawkin';
+  return isValdCmjHeaders(Object.keys(first).map(normCsvKey)) ? 'vald' : 'hawkin';
+}
+
+const VALD_COLUMNS = {
+  peakPower: 'Peak Power / BM [W/kg]',
+  mrsi: 'RSI-modified [m/s]',
+  propForce: 'Concentric Mean Force / BM [N/kg]',
+  propVelocity: 'Concentric Mean Velocity [m/s]',
+  brakeForce: 'Eccentric Deceleration Mean Force / BM [N/kg]',
+  brakeVelocity: 'Eccentric Deceleration Mean Velocity [m/s]',
+};
+
+// Jump height always comes from impulse-momentum (Imp-Mom). The inches column
+// is used when present; a [cm] Imp-Mom column is converted. Flight Time is never used.
+function pickValdJumpHeightColumn(keys) {
+  const find = (method, unit) => keys.find(k => k.startsWith(`Jump Height (${method})`) && k.endsWith(`[${unit}]`));
+  const options = [
+    { method: 'Imp-Mom', unit: 'in', toInches: 1 },
+    { method: 'Imp-Mom', unit: 'cm', toInches: 1 / 2.54 },
+  ];
+  for (const o of options) {
+    const key = find(o.method, o.unit);
+    if (key) return { key, method: o.method, toInches: o.toInches };
+  }
+  return null;
+}
+
+// Blank VALD cells are missing data, never 0.
+function numOrNull(v) {
+  const t = String(v ?? '').trim();
+  if (t === '') return null;
+  const n = parseFloat(t.replace(/[%,]/g, ''));
+  return isNaN(n) ? null : n;
+}
+
+// N/kg -> % body weight, the unit the Page 3 reference values use.
+function nPerKgToPctBw(v) {
+  return v === null ? null : v * 100 / 9.81;
+}
+
+// "2:56 PM" -> "14:56:00" so same-day tests sort correctly.
+function to24HourTime(t) {
+  const m = String(t || '').trim().match(/^(\d{1,2}):(\d{2})(?::(\d{2}))?\s*([AaPp])[Mm]$/);
+  if (!m) return String(t || '').trim();
+  let h = parseInt(m[1], 10) % 12;
+  if (m[4].toUpperCase() === 'P') h += 12;
+  return `${String(h).padStart(2, '0')}:${m[2]}:${m[3] || '00'}`;
+}
+
+function parseValdCmjRows(rawRows) {
+  const src = rawRows.map(normalizeRowKeys);
+  const jh = pickValdJumpHeightColumn(Object.keys(src[0] || {}));
+  const { start, end } = getForceDateBounds();
+  const excludeSet = getExcludeSet('forceExcludeNames');
+  const dateFormat = detectHawkinDateFormat(src, 'DMY');
+  const rows = [];
+  for (const r of src) {
+    // Standard CMJ only: ABCMJ (arm swing) and every other test type are dropped.
+    if (String(r['Test Type'] || '').trim() !== 'CMJ') continue;
+    const dt = parseHawkinDateTime(r['Date'], to24HourTime(r['Time']), dateFormat);
+    if (!dt) continue;
+    if (start && dt.date < start) continue;
+    if (end && dt.date > end) continue;
+    const name = cleanName(r['Name']);
+    if (!name || excludeSet.has(name.toLowerCase())) continue;
+    const height = jh ? numOrNull(r[jh.key]) : null;
+    rows.push({
+      name,
+      date: dt.date,
+      sortKey: dt.sortKey,
+      segment: 'CMJ',
+      standard: true,
+      jumpHeight: height === null ? null : height * jh.toInches,
+      peakPower: numOrNull(r[VALD_COLUMNS.peakPower]),
+      mrsi: numOrNull(r[VALD_COLUMNS.mrsi]),
+      propForce: nPerKgToPctBw(numOrNull(r[VALD_COLUMNS.propForce])),
+      propVelocity: numOrNull(r[VALD_COLUMNS.propVelocity]),
+      brakeForce: nPerKgToPctBw(numOrNull(r[VALD_COLUMNS.brakeForce])),
+      brakeVelocity: numOrNull(r[VALD_COLUMNS.brakeVelocity]),
     });
   }
   rows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
@@ -1945,6 +2255,13 @@ function isStandardCmjSegment(segment) {
 function cmjForceVelocityFieldsPresent(rawRows) {
   const sample = rawRows && rawRows[0];
   if (!sample) return { propulsive: false, braking: false };
+  if (detectForceSource(rawRows) === 'vald') {
+    const keys = Object.keys(sample).map(normCsvKey);
+    return {
+      propulsive: keys.includes(VALD_COLUMNS.propForce) && keys.includes(VALD_COLUMNS.propVelocity),
+      braking: keys.includes(VALD_COLUMNS.brakeForce) && keys.includes(VALD_COLUMNS.brakeVelocity),
+    };
+  }
   return {
     propulsive: ('Avg. Relative Propulsive Force' in sample) && ('Avg. Propulsive Velocity' in sample),
     braking: ('Avg. Relative Braking Force' in sample) && ('Avg. Braking Velocity' in sample),
@@ -2087,10 +2404,81 @@ function populateForceAthleteSelect(names) {
 
 /* ---- CMJ Team views ---- */
 const CMJ_METRIC_META = {
-  jumpHeight: { label: 'Jump Height', fmt: (v) => `${v.toFixed(1)}"`, decimals: 1 },
-  peakPower:  { label: 'Peak Power Score (W/kg)', fmt: (v) => v.toFixed(1), decimals: 1 },
-  mrsi:       { label: 'Movement Efficiency Score (mRSI)', fmt: (v) => v.toFixed(2), decimals: 2 },
+  jumpHeight: { fmt: (v) => `${v.toFixed(1)}"`, decimals: 1 },
+  peakPower:  { fmt: (v) => v.toFixed(1), decimals: 1 },
+  mrsi:       { fmt: (v) => v.toFixed(2), decimals: 2 },
 };
+
+// Every metric name the CMJ report shows, by data source. Hawkin keeps the
+// report's original wording; VALD uses ForceDecks terminology so the names match
+// what the coach sees in ForceDecks. LEAD's branded names are shared by both.
+const CMJ_BRANDED_LABELS = {
+  jumpHeight: 'Jump Height',
+  peakPower: 'Peak Power Score',
+  mrsi: 'Movement Efficiency Score',
+  powerUnit: 'W/kg',
+};
+const CMJ_SOURCE_LABELS = {
+  hawkin: {
+    branded: CMJ_BRANDED_LABELS,
+    subtitleSource: 'Hawkin Dynamics CMJ',
+    detected: 'Detected: Hawkin Dynamics export',
+    findThisIn: 'Locate in Hawkin Cloud: Select Athlete → Tests → Export Tests',
+    glossary: {
+      jumpHeight: 'Jump Height',
+      peakPower: 'Peak Relative Propulsive Power (W/kg)',
+      mrsi: 'Modified Reactive Strength Index (mRSI)',
+    },
+    mrsiDenominator: 'time to takeoff',
+    metric: {
+      jumpHeight: 'Jump Height',
+      peakPower: 'Peak Power Score (W/kg)',
+      mrsi: 'Movement Efficiency Score (mRSI)',
+    },
+    mrsiUnit: 'mRSI',
+    gasSubtitle: 'Propulsive phase, Avg. Relative Propulsive Force vs. Avg. Propulsive Velocity',
+    brakesSubtitle: 'Eccentric phase, Avg. Relative Braking Force vs. Avg. Braking Speed',
+    forceUnit: 'pctBw',
+    page3Footnote: '',
+    page3ChartHeight: 198,
+  },
+  vald: {
+    branded: CMJ_BRANDED_LABELS,
+    subtitleSource: 'VALD ForceDecks CMJ',
+    detected: 'Detected: VALD ForceDecks export',
+    findThisIn: 'Locate in ForceDecks: Tests → filter CMJ → Export CSV. Include: Jump Height (Imp-Mom) in Inches, Peak Power / BM, RSI-modified, Concentric Mean Force / BM, Concentric Mean Velocity, Eccentric Deceleration Mean Force / BM, Eccentric Deceleration Mean Velocity.',
+    glossary: {
+      jumpHeight: 'Jump Height (Imp-Mom)',
+      peakPower: 'Peak Power / BM (W/kg)',
+      mrsi: 'RSI-modified (RSImod)',
+    },
+    mrsiDenominator: 'contraction time',
+    metric: {
+      jumpHeight: 'Jump Height',
+      peakPower: 'Peak Power Score (Peak Power / BM, W/kg)',
+      mrsi: 'Movement Efficiency Score (RSImod)',
+    },
+    mrsiUnit: 'RSImod',
+    gasSubtitle: 'Concentric phase, Concentric Mean Force / BM vs. Concentric Mean Velocity',
+    brakesSubtitle: 'Eccentric deceleration phase, Eccentric Deceleration Mean Force / BM vs. Eccentric Deceleration Mean Velocity',
+    forceUnit: 'nPerKg',
+    // Shorter charts so VALD's longer subtitles and the footnote still fit on page 2.
+    page3ChartHeight: 172,
+    page3Footnote: 'Profile reference values are built from Hawkin Dynamics data. VALD values are converted to matching units; small systematic differences between platforms are expected.',
+  },
+};
+
+function cmjSource() {
+  return (forceData && forceData.source) || 'hawkin';
+}
+
+function cmjLabels() {
+  return CMJ_SOURCE_LABELS[cmjSource()];
+}
+
+function cmjMetricLabel(key) {
+  return cmjLabels().metric[key];
+}
 
 // Classifies a delta as up/down/flat using the SAME rounding precision as its
 // display formatter, so a delta that rounds to "0.0" can never be colored as
@@ -2166,7 +2554,7 @@ function renderCmjTop5(parsedRows, athleteName) {
     if (!rowsHtml) rowsHtml = '<tr><td class="nm" style="color:var(--gray);">No data</td></tr>';
     html += `<div class="cmj-top5-col">
       <div class="s-card">
-        <div class="s-card-head"><span class="name">${meta.label}</span></div>
+        <div class="s-card-head"><span class="name">${cmjMetricLabel(key)}</span></div>
         <div class="s-card-body"><table class="top5"><tbody>${rowsHtml}</tbody></table></div>
       </div>
     </div>`;
@@ -2224,14 +2612,17 @@ function renderCmjTeamMetric(parsedRows, metricKey) {
 
   let html = `<thead><tr>
     <th style="width:6%;">Rank</th>
-    <th style="width:26%;">Athlete</th>
-    <th class="num" style="width:14%;">Current</th>
-    <th class="num" style="width:14%;">Best</th>
-    <th class="num" style="width:12%;">Tests Taken</th>
+    <th style="width:24%;">Athlete</th>
+    <th class="num" style="width:14%;">Tests Recorded</th>
+    <th class="num" style="width:14%;">First Test</th>
+    <th class="num" style="width:14%;">Last Test</th>
+    <th class="num" style="width:14%;">Best Test</th>
     <th class="num" style="width:14%;">Change</th>
   </tr></thead><tbody>`;
-  for (const a of athletes) {
-    const delta = a.testsCount >= 2 ? a.current - a.first : null;
+  const listed = orderForTeamList(athletes, a => a.best, true);
+  for (const a of listed) {
+    // Change in the table is first test to best test.
+    const delta = a.testsCount >= 2 ? a.best - a.first : null;
     let deltaCell = '<span class="sub">-</span>';
     if (delta !== null) {
       // Higher is better here, so a rise is an improvement.
@@ -2241,20 +2632,21 @@ function renderCmjTeamMetric(parsedRows, metricKey) {
     html += `<tr class="${a.Rank <= 3 ? 'top3' : ''}">
       <td><span class="rank-badge ${a.Rank <= 3 ? 'gold' : ''}">${a.Rank}</span></td>
       <td>${a.Athlete}</td>
+      <td class="num">${a.testsCount}</td>
+      <td class="num">${meta.fmt(a.first)}</td>
       <td class="num">${meta.fmt(a.current)}</td>
       <td class="num">${meta.fmt(a.best)}</td>
-      <td class="num">${a.testsCount}</td>
       <td class="num">${deltaCell}</td>
     </tr>`;
   }
   html += '</tbody>';
   document.getElementById('rosterTable').innerHTML = html;
 
-  document.getElementById('outSubtitle').textContent = `Team Summary  //  Ranked by Current ${meta.label} (Highest First)`;
-  document.getElementById('footnote').textContent =
-    'Ranked by most recent test day, highest first. "Change" compares the most recent test to each athlete\u2019s first test on file; athletes with only one test show no change value. Where several jumps were logged on one day, the best attempt is used.';
+  document.getElementById('outSubtitle').textContent = teamSortSubtitle(`Team Summary  //  Ranked by Current ${cmjMetricLabel(metricKey)} (Highest First)`);
+  document.getElementById('footnote').textContent = teamSortFootnote(
+    'Ranked by most recent test day, highest first. Where several jumps were logged on one day, the best attempt is used.');
 
-  const glossary = CMJ_METRIC_GLOSSARY[metricKey];
+  const glossary = cmjGlossaryEntry(metricKey);
   const metricNoteEl = document.getElementById('cmjMetricFootnote');
   if (glossary) {
     metricNoteEl.innerHTML = `<b>${glossary.label}:</b> ${glossary.text}`;
@@ -2269,7 +2661,7 @@ function renderCmjTeamMetric(parsedRows, metricKey) {
   const sharedRange = axisMode === 'team' ? teamSharedRange(athletes.map(a => a.points)) : null;
 
   let cardsHtml = '';
-  for (const a of athletes) {
+  for (const a of listed) {
     const delta = a.testsCount >= 2 ? a.current - a.first : null;
     let deltaHtml = '<div class="s-card-delta flat">Single test on file</div>';
     if (delta !== null) {
@@ -2305,7 +2697,7 @@ function renderCmjTeamReport() {
     // which is hidden in Team Report mode, so writing there would be silent.
     document.getElementById('reportContent').style.display = 'none';
     document.getElementById('emptyState').textContent =
-      'No usable rows found in this file - check that it\u2019s a Hawkin Dynamics CMJ export.';
+      'No usable rows found in this file - check that it\u2019s a Hawkin Dynamics or VALD ForceDecks CMJ export.';
     document.getElementById('emptyState').style.display = 'block';
     return;
   }
@@ -2352,20 +2744,18 @@ const CMJ_IMPROVEMENT_NOTES = {
 };
 
 // What each metric actually is, in plain language for athletes and parents.
-const CMJ_METRIC_GLOSSARY = {
-  jumpHeight: {
-    label: 'Jump Height',
-    text: 'The goal you aim for when you actually test, conducted with your hands on your hips to standardize jumping strategy. This is the outcome, not what you train directly; it rises as the other two metrics improve.',
-  },
-  peakPower: {
-    label: 'Peak Relative Propulsive Power (W/kg)',
-    text: 'The Power (W) an athlete generates for their size (kg) during push-off. The score is relative to body weight, which levels the field, so smaller athletes aren’t unfairly compared to bigger ones. Gains here show up as better jump height, a quicker first step, and faster acceleration overall.',
-  },
-  mrsi: {
-    label: 'Modified Reactive Strength Index (mRSI)',
-    text: 'This ratio is jump height divided by time to takeoff; it’s a measure of how quickly the athlete converts their countermovement into an explosive jump. A higher value means a greater output in less time, reflecting better reactive/elastic qualities: the gap between being strong and being able to express that strength fast.',
-  },
+// Names come from the active label set (cmjLabels); only the mRSI definition
+// differs by source (VALD divides by contraction time, Hawkin by time to takeoff).
+const CMJ_GLOSSARY_TEXT = {
+  jumpHeight: () => 'The goal you aim for when you actually test, conducted with your hands on your hips to standardize jumping strategy. This is the outcome, not what you train directly; it rises as the other two metrics improve.',
+  peakPower: () => 'The Power (W) an athlete generates for their size (kg) during push-off. The score is relative to body weight, which levels the field, so smaller athletes aren’t unfairly compared to bigger ones. Gains here show up as better jump height, a quicker first step, and faster acceleration overall.',
+  mrsi: (L) => `This ratio is jump height divided by ${L.mrsiDenominator}; it’s a measure of how quickly the athlete converts their countermovement into an explosive jump. A higher value means a greater output in less time, reflecting better reactive/elastic qualities: the gap between being strong and being able to express that strength fast.`,
 };
+
+function cmjGlossaryEntry(key) {
+  const L = cmjLabels();
+  return { label: L.glossary[key], text: CMJ_GLOSSARY_TEXT[key](L) };
+}
 
 function improvementBandFor(tier) {
   if (tier === 'Recreational' || tier === 'JV') return 'foundation';
@@ -2418,7 +2808,7 @@ function buildCmjNotes(metricStates, focusInfo) {
 function buildCmjGlossary() {
   let rows = '';
   for (const key of ['jumpHeight', 'peakPower', 'mrsi']) {
-    const g = CMJ_METRIC_GLOSSARY[key];
+    const g = cmjGlossaryEntry(key);
     rows += `<div class="metric-note"><b>${g.label}:</b> ${g.text}</div>`;
   }
   return rows;
@@ -2465,7 +2855,7 @@ const CMJ_TRAINING_FOCUS_BRAKES = {
 };
 const CMJ_TRAINING_FOCUS_GAS = {
   forceDominant: 'reversal strength emphasis: ballistic and explosive work',
-  velocityDominant: 'the speed is there, now let\'s get strong and robust',
+  velocityDominant: 'Force Production; the speed is there, now let\'s get strong and robust',
   underdeveloped: 'develop general physical preparation (GPP) before specializing',
 };
 
@@ -2519,7 +2909,7 @@ function buildCmjFvLegend() {
 // athlete's sex — the crosshair and average marker are simply omitted.
 function buildCmjQuadrantChart(opts) {
   const { athleteX, athleteY, avgX, avgY, xMin, xMax, yMin, yMax, xFmt, yFmt, quadrantLabels } = opts;
-  const W = 320, H = 198, padL = 40, padR = 12, padT = 14, padB = 30;
+  const W = 320, H = opts.height || 198, padL = 40, padR = 12, padT = 14, padB = 30;
   const plotW = W - padL - padR;
   const plotH = H - padT - padB;
   const xFor = (v) => padL + ((v - xMin) / (xMax - xMin)) * plotW;
@@ -2579,16 +2969,25 @@ function buildCmjForceVelocitySection(fvRows, fieldsPresent, sex) {
   let gasQuadrant = null;
   let brakesQuadrant = null;
 
-  const fmtForce = (v) => `${Math.round(v)}% BW`;
+  // Quadrants are always classified in % BW (the reference values' unit). VALD
+  // force values are shown back in ForceDecks' own N/kg, display only.
+  const L = cmjLabels();
+  const fmtForce = L.forceUnit === 'nPerKg'
+    ? (v) => `${(v * 9.81 / 100).toFixed(1)} N/kg`
+    : (v) => `${Math.round(v)}% BW`;
   const fmtVel = (v) => `${v.toFixed(2)} m/s`;
 
+  // A blank cell (VALD) drops that test from the one chart that needs it only.
+  const gasRows = fvRows.filter(r => r.propForce !== null && r.propVelocity !== null);
+  const brakeRows = fvRows.filter(r => r.brakeForce !== null && r.brakeVelocity !== null);
+
   // The Gas
-  if (!fieldsPresent.propulsive) {
+  if (!fieldsPresent.propulsive || !gasRows.length) {
     html += `<div class="cmj-fv-col">${buildCmjFvCard('The Gas', '<div class="cmj-fv-missing">Propulsive data not available in this export.</div>')}</div>`;
   } else {
-    const avgForce = last5Avg(fvRows.map(r => r.propForce));
-    const avgVel = last5Avg(fvRows.map(r => r.propVelocity));
-    let body = `<div class="cmj-fv-sub">Propulsive phase, Avg. Relative Propulsive Force vs. Avg. Propulsive Velocity</div>`;
+    const avgForce = last5Avg(gasRows.map(r => r.propForce));
+    const avgVel = last5Avg(gasRows.map(r => r.propVelocity));
+    let body = `<div class="cmj-fv-sub">${L.gasSubtitle}</div>`;
     if (norms) {
       const m = norms.metrics;
       gasQuadrant = classifyGasQuadrant(avgForce, avgVel, m.avg_relative_propulsive_force_pct_bw.mean, m.avg_propulsive_velocity_mps.mean);
@@ -2598,7 +2997,7 @@ function buildCmjForceVelocitySection(fvRows, fieldsPresent, sex) {
         athleteX: avgForce, athleteY: avgVel,
         avgX: m.avg_relative_propulsive_force_pct_bw.mean, avgY: m.avg_propulsive_velocity_mps.mean,
         xMin: xRange.min, xMax: xRange.max, yMin: yRange.min, yMax: yRange.max,
-        xFmt: fmtForce, yFmt: fmtVel,
+        xFmt: fmtForce, yFmt: fmtVel, height: L.page3ChartHeight,
         quadrantLabels: { topLeft: CMJ_GAS_QUADRANT_LABELS.velocityDominant, topRight: CMJ_GAS_QUADRANT_LABELS.wellRounded, bottomLeft: CMJ_GAS_QUADRANT_LABELS.underdeveloped, bottomRight: CMJ_GAS_QUADRANT_LABELS.forceDominant },
       });
       body += buildCmjFvLegend();
@@ -2610,7 +3009,7 @@ function buildCmjForceVelocitySection(fvRows, fieldsPresent, sex) {
       body += buildCmjQuadrantChart({
         athleteX: avgForce, athleteY: avgVel, avgX: null, avgY: null,
         xMin: xRange.min, xMax: xRange.max, yMin: yRange.min, yMax: yRange.max,
-        xFmt: fmtForce, yFmt: fmtVel,
+        xFmt: fmtForce, yFmt: fmtVel, height: L.page3ChartHeight,
         quadrantLabels: { topLeft: CMJ_GAS_QUADRANT_LABELS.velocityDominant, topRight: CMJ_GAS_QUADRANT_LABELS.wellRounded, bottomLeft: CMJ_GAS_QUADRANT_LABELS.underdeveloped, bottomRight: CMJ_GAS_QUADRANT_LABELS.forceDominant },
       });
       body += `<div class="cmj-fv-missing">Team average not available for this athlete's roster group.</div>`;
@@ -2619,12 +3018,12 @@ function buildCmjForceVelocitySection(fvRows, fieldsPresent, sex) {
   }
 
   // The Brakes
-  if (!fieldsPresent.braking) {
+  if (!fieldsPresent.braking || !brakeRows.length) {
     html += `<div class="cmj-fv-col">${buildCmjFvCard('The Brakes', '<div class="cmj-fv-missing">Braking data not available in this export.</div>')}</div>`;
   } else {
-    const avgForce = last5Avg(fvRows.map(r => r.brakeForce));
-    const avgSpeed = last5Avg(fvRows.map(r => Math.abs(r.brakeVelocity)));
-    let body = `<div class="cmj-fv-sub">Eccentric phase, Avg. Relative Braking Force vs. Avg. Braking Speed</div>`;
+    const avgForce = last5Avg(brakeRows.map(r => r.brakeForce));
+    const avgSpeed = last5Avg(brakeRows.map(r => Math.abs(r.brakeVelocity)));
+    let body = `<div class="cmj-fv-sub">${L.brakesSubtitle}</div>`;
     if (norms) {
       const m = norms.metrics;
       brakesQuadrant = classifyBrakesQuadrant(avgForce, avgSpeed, m.avg_relative_braking_force_pct_bw.mean, m.avg_braking_speed_mps.mean);
@@ -2634,7 +3033,7 @@ function buildCmjForceVelocitySection(fvRows, fieldsPresent, sex) {
         athleteX: avgForce, athleteY: avgSpeed,
         avgX: m.avg_relative_braking_force_pct_bw.mean, avgY: m.avg_braking_speed_mps.mean,
         xMin: xRange.min, xMax: xRange.max, yMin: yRange.min, yMax: yRange.max,
-        xFmt: fmtForce, yFmt: fmtVel,
+        xFmt: fmtForce, yFmt: fmtVel, height: L.page3ChartHeight,
         quadrantLabels: { topLeft: CMJ_BRAKES_QUADRANT_LABELS.fastLowForce, topRight: CMJ_BRAKES_QUADRANT_LABELS.fastForceful, bottomLeft: CMJ_BRAKES_QUADRANT_LABELS.slowLight, bottomRight: CMJ_BRAKES_QUADRANT_LABELS.slowForceful },
       });
       body += buildCmjFvLegend();
@@ -2646,7 +3045,7 @@ function buildCmjForceVelocitySection(fvRows, fieldsPresent, sex) {
       body += buildCmjQuadrantChart({
         athleteX: avgForce, athleteY: avgSpeed, avgX: null, avgY: null,
         xMin: xRange.min, xMax: xRange.max, yMin: yRange.min, yMax: yRange.max,
-        xFmt: fmtForce, yFmt: fmtVel,
+        xFmt: fmtForce, yFmt: fmtVel, height: L.page3ChartHeight,
         quadrantLabels: { topLeft: CMJ_BRAKES_QUADRANT_LABELS.fastLowForce, topRight: CMJ_BRAKES_QUADRANT_LABELS.fastForceful, bottomLeft: CMJ_BRAKES_QUADRANT_LABELS.slowLight, bottomRight: CMJ_BRAKES_QUADRANT_LABELS.slowForceful },
       });
       body += `<div class="cmj-fv-missing">Team average not available for this athlete's roster group.</div>`;
@@ -2655,6 +3054,7 @@ function buildCmjForceVelocitySection(fvRows, fieldsPresent, sex) {
   }
 
   html += '</div>';
+  if (L.page3Footnote) html += `<div class="cmj-notes-footnote cmj-fv-footnote">${L.page3Footnote}</div>`;
   return { html, gasQuadrant, brakesQuadrant };
 }
 
@@ -2673,7 +3073,7 @@ function buildCmjHistory(metricSeries) {
     html += `
       <div class="cmj-hist-section">
         <div class="cmj-hist-card">
-          <div class="cmj-hist-head">${meta.label}</div>
+          <div class="cmj-hist-head">${cmjMetricLabel(m.key)}</div>
           <div class="cmj-hist-body">
             <div class="cmj-hist-hero">
               <div class="k">${meta.fmt(avg5)}</div>
@@ -2704,7 +3104,7 @@ function buildCmjHistory(metricSeries) {
 function renderCmjReport() {
   const parsedRows = parseCmjRows(forceData.rows);
   if (!parsedRows.length) {
-    document.getElementById('cmjPreviewNote').textContent = 'No usable rows found in this file - check that it\u2019s a Hawkin Dynamics CMJ export.';
+    document.getElementById('cmjPreviewNote').textContent = 'No usable rows found in this file - check that it\u2019s a Hawkin Dynamics or VALD ForceDecks CMJ export.';
     document.getElementById('cmjMetricsGrid').innerHTML = '';
     document.getElementById('cmjNotesBody').innerHTML = '';
     document.getElementById('forceAthleteField').style.display = 'none';
@@ -2739,17 +3139,20 @@ function renderCmjReport() {
   // them through a cm->inches conversion produced unrealistic ~8-9" figures).
   // No conversion applied here — flag if your Hawkin account is actually
   // configured to export in cm, and I'll switch this back on.
-  const jumpAll = rows.map(r => r.jumpHeight);
-  const jump20 = last20.map(r => ({ date: r.date, value: r.jumpHeight }));
-  const powerAll = rows.map(r => r.peakPower);
-  const power20 = last20.map(r => ({ date: r.date, value: r.peakPower }));
-  const mrsiAll = rows.map(r => r.mrsi);
-  const mrsi20 = last20.map(r => ({ date: r.date, value: r.mrsi }));
+  // VALD blanks arrive as null and are skipped per metric; Hawkin never produces null.
+  const present = (v) => v !== null;
+  const jumpAll = rows.map(r => r.jumpHeight).filter(present);
+  const jump20 = last20.map(r => ({ date: r.date, value: r.jumpHeight })).filter(p => present(p.value));
+  const powerAll = rows.map(r => r.peakPower).filter(present);
+  const power20 = last20.map(r => ({ date: r.date, value: r.peakPower })).filter(p => present(p.value));
+  const mrsiAll = rows.map(r => r.mrsi).filter(present);
+  const mrsi20 = last20.map(r => ({ date: r.date, value: r.mrsi })).filter(p => present(p.value));
 
+  const L = cmjLabels();
   document.getElementById('cmjMetricsGrid').innerHTML =
-    cmjMetricSection('Jump Height', jumpAll, jump20, fmtIn, 'jumpHeight') +
-    cmjMetricSection('Peak Power Score', powerAll, power20, fmtWkg, 'peakPower', 'W/kg') +
-    cmjMetricSection('Movement Efficiency Score', mrsiAll, mrsi20, fmtMrsi, 'mrsi', 'mRSI');
+    cmjMetricSection(L.branded.jumpHeight, jumpAll, jump20, fmtIn, 'jumpHeight') +
+    cmjMetricSection(L.branded.peakPower, powerAll, power20, fmtWkg, 'peakPower', L.branded.powerUnit) +
+    cmjMetricSection(L.branded.mrsi, mrsiAll, mrsi20, fmtMrsi, 'mrsi', L.mrsiUnit);
 
   const metricStates = [
     { key: 'jumpHeight', avg5: last5Avg(jumpAll) },
@@ -2762,7 +3165,7 @@ function renderCmjReport() {
   // best attempt per day) rather than `rows` above, since arm-swing and
   // combo segments would skew the force/velocity relationship if mixed in.
   const fvFieldsPresent = cmjForceVelocityFieldsPresent(forceData.rows);
-  const standardAthleteRows = athleteRows.filter(r => isStandardCmjSegment(r.segment));
+  const standardAthleteRows = athleteRows.filter(r => r.standard);
   const fvRows = condenseToDailyBest(standardAthleteRows);
   const fvAvailable = (fvFieldsPresent.propulsive || fvFieldsPresent.braking) && fvRows.length > 0;
   let focusInfo = { available: false, gasQuadrant: null, brakesQuadrant: null };
@@ -2773,6 +3176,7 @@ function renderCmjReport() {
     document.getElementById('cmjPage3Subtitle').textContent = `${athleteName}  //  The Gas & The Brakes`;
     focusInfo = { available: true, gasQuadrant: fv.gasQuadrant, brakesQuadrant: fv.brakesQuadrant };
   } else {
+    document.getElementById('cmjPage3Body').innerHTML = '';
     document.getElementById('cmjPage3').style.display = 'none';
   }
 
@@ -2794,10 +3198,258 @@ function renderCmjReport() {
 
   document.getElementById('outTeam').textContent = athleteName;
   document.getElementById('outTitle').textContent = document.getElementById('reportTitle').value || 'CMJ Profile Report';
-  document.getElementById('outSubtitle').textContent = 'Individual Athlete Report  //  Hawkin Dynamics CMJ';
+  document.getElementById('outSubtitle').textContent = `Individual Athlete Report  //  ${L.subtitleSource}`;
   document.getElementById('outMeta').textContent = `${rows.length} test day${rows.length > 1 ? 's' : ''} on file - ${fmtDateLong(rows[0].date)} to ${fmtDateLong(rows[rows.length - 1].date)}`;
   document.getElementById('footTeam').textContent = `${athleteName} CMJ Profile Report`;
   document.getElementById('footnote').textContent = '';
+}
+
+/* ---------------- IMTP Report (Force - Hawkin Dynamics Isometric Test) ---------------- */
+function isHawkinImtpHeaders(keys) {
+  return keys.includes('Peak Force') && keys.includes('L|R Peak Force') && keys.includes('System Weight') && !keys.includes('Jump Height');
+}
+
+// Mid-Thigh Pull trials only. Newer Hawkin exports name the segment
+// ("Isometric Test-Mid-Thigh Pull:1"); older ones leave it blank, and those are
+// kept. Other isometric positions (for example Belt Squat) are dropped.
+function isImtpSegment(segment) {
+  const s = String(segment || '').trim();
+  return s === '' || /^Isometric Test-Mid-Thigh Pull:\d+$/.test(s);
+}
+
+function parseImtpRows(rawRows) {
+  const { start, end } = getForceDateBounds();
+  const excludeSet = getExcludeSet('forceExcludeNames');
+  const dateFormat = resolveHawkinDateFormat(rawRows);
+  const rows = [];
+  for (const r of rawRows) {
+    const excludedFlag = String(r['Excluded'] || '').trim().toLowerCase();
+    if (excludedFlag && excludedFlag !== 'false' && excludedFlag !== 'nan') continue;
+    if (!isImtpSegment(r['Segment'])) continue;
+    const dt = parseHawkinDateTime(r['Date'], r['Time'], dateFormat);
+    if (!dt) continue;
+    if (start && dt.date < start) continue;
+    if (end && dt.date > end) continue;
+    const name = cleanName(r['Name']);
+    if (!name || excludeSet.has(name.toLowerCase())) continue;
+    const peakForce = numOrNull(r['Peak Force']);
+    if (peakForce === null) continue;
+    const relPct = numOrNull(r['Relative Peak Force']);
+    rows.push({
+      name,
+      date: dt.date,
+      sortKey: dt.sortKey,
+      systemWeight: numOrNull(r['System Weight']),
+      peakForce,
+      relPeak: relPct === null ? null : relPct / 100,
+      lr: numOrNull(r['L|R Peak Force']),
+    });
+  }
+  rows.sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+  return rows;
+}
+
+// One test per day: the trial with the highest Peak Force, with its own
+// weight, relative force and L|R so a day's numbers come from one real pull.
+function imtpDailyBest(rows) {
+  const byDate = new Map();
+  for (const r of rows) {
+    const cur = byDate.get(r.date);
+    if (!cur || r.peakForce > cur.peakForce) byDate.set(r.date, r);
+  }
+  return Array.from(byDate.values()).sort((a, b) => a.sortKey.localeCompare(b.sortKey));
+}
+
+// Positive = left-leg bias, negative = right-leg bias. Under 9% green,
+// 9% to under 15% yellow, 15% or more red (increased injury risk).
+// Classified from the same 1-decimal value that is displayed, so "15.0%" is
+// never shown with a yellow flag.
+function imtpLrFlag(lr) {
+  const a = Math.abs(Number(lr.toFixed(1)));
+  if (a >= 15) return { cls: 'red', label: 'Injury Risk' };
+  if (a >= 9) return { cls: 'yellow', label: 'Monitor' };
+  return { cls: 'green', label: 'Balanced' };
+}
+
+function imtpLrText(lr) {
+  if (lr === null) return '-';
+  const rounded = Number(lr.toFixed(1));
+  const side = rounded > 0 ? ' L' : rounded < 0 ? ' R' : '';
+  return `${Math.abs(rounded).toFixed(1)}%${side}`;
+}
+
+function imtpLrCell(lr) {
+  if (lr === null) return '<span class="sub">-</span>';
+  const f = imtpLrFlag(lr);
+  return `${imtpLrText(lr)}<span class="lr-flag ${f.cls}">${f.label}</span>`;
+}
+
+const fmtNewtons = (v) => (v === null ? '-' : `${Math.round(v).toLocaleString('en-US')} N`);
+const fmtXbw = (v) => (v === null ? '-' : `${v.toFixed(2)} xBW`);
+
+const IMTP_LR_FOOTNOTE = 'L|R Peak Force: 15% or greater is a red flag for increased injury risk.';
+const IMTP_METHOD_NOTE = 'Isometric Mid-Thigh Pull tests only. Where several pulls were logged on one day, the pull with the highest Peak Force is used.';
+const NEWTONS_PER_LBF = 4.4482216;
+// Relative Peak Force chart: the y-axis always spans at least 20 % BW, so a
+// 1% (0.01 xBW) change looks marginal and a 10% (0.10 xBW) change fills about half.
+const IMTP_REL_CHART_MIN_SPAN = 20;
+
+function buildImtpAthletes(parsedRows) {
+  const byAthlete = new Map();
+  for (const r of parsedRows) {
+    if (!byAthlete.has(r.name)) byAthlete.set(r.name, []);
+    byAthlete.get(r.name).push(r);
+  }
+  const out = [];
+  for (const [name, rows] of byAthlete) {
+    const days = imtpDailyBest(rows);
+    if (!days.length) continue;
+    out.push({ Athlete: name, days, latest: days[days.length - 1] });
+  }
+  // Ranked by most recent Relative Peak Force, highest first.
+  out.sort((a, b) => (b.latest.relPeak ?? -1) - (a.latest.relPeak ?? -1) || b.latest.peakForce - a.latest.peakForce);
+  out.forEach((a, i) => { a.Rank = i + 1; });
+  return out;
+}
+
+function renderImtp() {
+  const reportContent = document.getElementById('reportContent');
+  const emptyState = document.getElementById('emptyState');
+  const cardsWrap = document.getElementById('speedCards');
+  const showEmpty = (msg) => {
+    emptyState.textContent = msg;
+    emptyState.style.display = 'block';
+    reportContent.style.display = 'none';
+  };
+  if (!forceData) return showEmpty('Drop a Hawkin Dynamics Isometric Test (IMTP) export CSV to generate a report preview.');
+  if (forceData.kind !== 'imtp') return showEmpty('This file is a CMJ export, not an Isometric Test (IMTP) export. Choose CMJ Profile Report under Test Type, or drop an IMTP export.');
+  const parsed = parseImtpRows(forceData.rows);
+  if (!parsed.length) return showEmpty('No Mid-Thigh Pull tests found in this file for the selected dates.');
+
+  emptyState.style.display = 'none';
+  reportContent.style.display = 'block';
+  document.getElementById('cmjMetricFootnote').style.display = 'none';
+  cardsWrap.innerHTML = '';
+  cardsWrap.style.display = 'none';
+
+  const athletes = buildImtpAthletes(parsed);
+  const coach = document.getElementById('coachName').value;
+  const title = document.getElementById('reportTitle').value || REPORT_TITLES.imtp;
+  document.getElementById('outTitle').textContent = title;
+
+  if (getReportScope() === 'team') {
+    document.getElementById('forceAthleteField').style.display = 'none';
+    const team = document.getElementById('teamName').value || 'Team Name';
+    const dates = parsed.map(r => r.date).sort();
+    document.getElementById('outTeam').textContent = team;
+    document.getElementById('footTeam').textContent = `${team} IMTP Report`;
+    document.getElementById('outMeta').textContent =
+      `${fmtDateLong(dates[0])} to ${fmtDateLong(dates[dates.length - 1])}${coach ? '  •  Created for Coach ' + coach : ''}`;
+    renderImtpTeam(athletes);
+    return;
+  }
+
+  const names = athletes.map(a => a.Athlete).sort();
+  const selectedName = populateForceAthleteSelect(names);
+  const athlete = athletes.find(a => a.Athlete === selectedName) || athletes[0];
+  if (!teamNameTouched) document.getElementById('teamName').value = athlete.Athlete;
+  const shownName = document.getElementById('teamName').value || athlete.Athlete;
+  const days = athlete.days;
+  document.getElementById('outTeam').textContent = shownName;
+  document.getElementById('footTeam').textContent = `${shownName} IMTP Report`;
+  document.getElementById('outMeta').textContent =
+    `${days.length} test day${days.length > 1 ? 's' : ''} on file - ${fmtDateLong(days[0].date)} to ${fmtDateLong(days[days.length - 1].date)}`;
+  renderImtpAthlete(athlete, shownName);
+}
+
+function renderImtpAthlete(athlete, shownName) {
+  const days = athlete.days;
+  const latest = athlete.latest;
+  const flag = latest.lr === null ? null : imtpLrFlag(latest.lr);
+  document.getElementById('statStrip').innerHTML = `
+    <div class="stat-box"><div class="num">${latest.systemWeight === null ? '-' : `${Math.round(latest.systemWeight / NEWTONS_PER_LBF)} lbs`}</div><div class="label">Current Body Weight</div></div>
+    <div class="stat-box"><div class="num">${fmtNewtons(latest.peakForce)}</div><div class="label">Peak Force</div></div>
+    <div class="stat-box"><div class="num">${fmtXbw(latest.relPeak)}</div><div class="label">Relative Peak Force</div></div>
+    <div class="stat-box${flag ? ' lr-box ' + flag.cls : ''}"><div class="num">${imtpLrText(latest.lr)}</div><div class="label">Peak Force Asymmetry</div></div>
+  `;
+
+  const bestPeak = Math.max(...days.map(d => d.peakForce));
+  let html = `<thead><tr>
+    <th style="width:22%;">Test Date</th>
+    <th class="num" style="width:18%;">System Weight</th>
+    <th class="num" style="width:18%;">Peak Force</th>
+    <th class="num" style="width:18%;">Relative Peak Force</th>
+    <th class="num" style="width:24%;">L|R Peak Force</th>
+  </tr></thead><tbody>`;
+  days.forEach((d) => {
+    const isBest = d.peakForce === bestPeak;
+    html += `<tr class="${isBest ? 'top3' : ''}">
+      <td>${fmtDateLong(d.date)}${isBest ? ' <span class="sub" style="color:var(--accent-dark);font-weight:700;">BEST</span>' : ''}</td>
+      <td class="num">${fmtNewtons(d.systemWeight)}</td>
+      <td class="num">${fmtNewtons(d.peakForce)}</td>
+      <td class="num">${fmtXbw(d.relPeak)}</td>
+      <td class="num">${imtpLrCell(d.lr)}</td>
+    </tr>`;
+  });
+  html += '</tbody>';
+  document.getElementById('rosterTable').innerHTML = html;
+
+  document.getElementById('outSubtitle').textContent = `Athlete Report  //  ${shownName}  //  Hawkin Isometric Mid-Thigh Pull`;
+  document.getElementById('footnote').textContent = `${IMTP_METHOD_NOTE} ${IMTP_LR_FOOTNOTE}`;
+
+  const relPoints = days.filter(d => d.relPeak !== null).map(d => ({ date: d.date, value: d.relPeak * 100 }));
+  if (relPoints.length) {
+    const cardsWrap = document.getElementById('speedCards');
+    cardsWrap.style.display = 'flex';
+    cardsWrap.innerHTML = `<div class="s-card wide">
+        <div class="s-card-head">
+          <span class="name">Relative Peak Force (% BW) - Progress Over Time</span>
+          <span class="rank">${days.length} test day${days.length > 1 ? 's' : ''} on file</span>
+        </div>
+        <div class="s-card-body">${sparklineBig(relPoints, { higherIsBetter: true, minSpan: IMTP_REL_CHART_MIN_SPAN, formatValue: v => `${Math.round(v)}%` })}</div>
+      </div>`;
+  }
+}
+
+function renderImtpTeam(athletes) {
+  const withRel = athletes.filter(a => a.latest.relPeak !== null);
+  const avgRel = withRel.length ? withRel.reduce((s, a) => s + a.latest.relPeak, 0) / withRel.length : null;
+  const leader = athletes[0] || null;
+  const flagged = athletes.filter(a => a.latest.lr !== null && Math.abs(a.latest.lr) >= 9).length;
+  document.getElementById('statStrip').innerHTML = `
+    <div class="stat-box"><div class="num">${athletes.length}</div><div class="label">Athletes Tested</div></div>
+    <div class="stat-box"><div class="num">${fmtXbw(avgRel)}</div><div class="label">Team Avg Relative Peak Force</div></div>
+    <div class="stat-box"><div class="num">${leader ? fmtXbw(leader.latest.relPeak) : '-'}</div><div class="label">${leader ? 'Leader - ' + leader.Athlete : 'Leader'}</div></div>
+    <div class="stat-box"><div class="num">${flagged}</div><div class="label">L|R Flags (Monitor or Injury Risk)</div></div>
+  `;
+
+  let html = `<thead><tr>
+    <th style="width:6%;">Rank</th>
+    <th style="width:22%;">Athlete</th>
+    <th class="num" style="width:10%;">Tests Recorded</th>
+    <th class="num" style="width:13%;">System Weight</th>
+    <th class="num" style="width:13%;">Peak Force</th>
+    <th class="num" style="width:14%;">Relative Peak Force</th>
+    <th class="num" style="width:22%;">L|R Peak Force</th>
+  </tr></thead><tbody>`;
+  for (const a of orderForTeamList(athletes, a => Math.max(...a.days.map(d => d.relPeak ?? -Infinity)), true)) {
+    const l = a.latest;
+    html += `<tr class="${a.Rank <= 3 ? 'top3' : ''}">
+      <td><span class="rank-badge ${a.Rank <= 3 ? 'gold' : ''}">${a.Rank}</span></td>
+      <td>${a.Athlete}</td>
+      <td class="num">${a.days.length}</td>
+      <td class="num">${fmtNewtons(l.systemWeight)}</td>
+      <td class="num">${fmtNewtons(l.peakForce)}</td>
+      <td class="num">${fmtXbw(l.relPeak)}</td>
+      <td class="num">${imtpLrCell(l.lr)}</td>
+    </tr>`;
+  }
+  html += '</tbody>';
+  document.getElementById('rosterTable').innerHTML = html;
+
+  document.getElementById('outSubtitle').textContent = teamSortSubtitle('Team Summary  //  Ranked by Most Recent Relative Peak Force (Highest First)');
+  const orderNote = getTeamSort() === 'bestEver' ? ' Order and rank use each athlete\u2019s best Relative Peak Force on file.' : '';
+  document.getElementById('footnote').textContent = `Values are each athlete's most recent test day.${orderNote} ${IMTP_METHOD_NOTE} ${IMTP_LR_FOOTNOTE}`;
 }
 
 function rankRows(rows) {
@@ -2949,9 +3601,28 @@ function render() {
   const cmjWrap = document.getElementById('cmjReport');
   document.getElementById('cmjMetricFootnote').style.display = 'none';
 
+  if (currentReportType === 'imtp') {
+    cmjWrap.style.display = 'none';
+    document.getElementById('cmjTop5Grid').style.display = 'none';
+    renderImtp();
+    return;
+  }
+
   if (currentReportType === 'force') {
+    if (forceData && forceData.kind === 'imtp') {
+      document.getElementById('emptyState').textContent = 'This file is an Isometric Test (IMTP) export. Choose IMTP Report under Test Type, or drop a CMJ export.';
+      document.getElementById('emptyState').style.display = 'block';
+      document.getElementById('reportContent').style.display = 'none';
+      return;
+    }
+    if (forceData && forceData.source === 'vald' && !forceData.jumpHeightMethod) {
+      document.getElementById('emptyState').textContent = 'This VALD export has no Jump Height (Imp-Mom) column. Re-export from ForceDecks with Jump Height (Imp-Mom) in Inches included.';
+      document.getElementById('emptyState').style.display = 'block';
+      document.getElementById('reportContent').style.display = 'none';
+      return;
+    }
     if (!forceData) {
-      document.getElementById('emptyState').textContent = 'Drop a Hawkin Dynamics CMJ export CSV to generate a report preview.';
+      document.getElementById('emptyState').textContent = 'Drop a Hawkin Dynamics or VALD ForceDecks CMJ export CSV to generate a report preview.';
       document.getElementById('emptyState').style.display = 'block';
       document.getElementById('reportContent').style.display = 'none';
       return;
@@ -3095,6 +3766,7 @@ function setupDropzone(dzId, fileInputId, fileLabelId, onLoaded, expectedCategor
       const mismatched = detected && (
         detected.category !== expectedCategory
         || (detected.category === 'speed_category' && detected.subtype && detected.subtype !== currentReportType)
+        || (detected.category === 'force_category' && detected.subtype && detected.subtype !== currentReportType)
       );
       if (mismatched) {
         document.getElementById(CATEGORY_FILE_LABEL_IDS[detected.category]).textContent = file.name;
@@ -3114,15 +3786,24 @@ function setupDropzone(dzId, fileInputId, fileLabelId, onLoaded, expectedCategor
 // producing an empty/garbled report. Each export format's columns are
 // distinctive enough that this never needs to guess:
 //   Force (Hawkin CMJ): has "Jump Height" and "Segment"
+//   Force (VALD ForceDecks CMJ): has "Test Type", "Reps" and a "Jump Height..." column
 //   Speed (Lumin wide export): has "Athlete", "Test", and "Metric"
 //   Training Summary (Lumin session export): has "Athlete" and "Sessions Assigned"
 function sniffCsvReportType(rows) {
   if (!rows || !rows.length) return null;
-  const keys = Object.keys(rows[0]);
+  // Matched on trimmed, BOM-free names (VALD headers carry trailing spaces).
+  const rawKeys = Object.keys(rows[0]);
+  const keys = rawKeys.map(normCsvKey);
   const has = (k) => keys.includes(k);
 
+  if (isHawkinImtpHeaders(keys)) {
+    return { category: 'force_category', subtype: 'imtp', source: 'hawkin' };
+  }
+  if (isValdCmjHeaders(keys)) {
+    return { category: 'force_category', subtype: 'force', source: 'vald' };
+  }
   if (has('Jump Height') && has('Segment')) {
-    return { category: 'force_category', subtype: 'force' };
+    return { category: 'force_category', subtype: 'force', source: 'hawkin' };
   }
   if (has('Athlete') && has('Test') && has('Metric')) {
     // Lumin's export includes a row for every test type an athlete is
@@ -3130,9 +3811,9 @@ function sniffCsvReportType(rows) {
     // value column blank) — matching on Test name alone would misdetect a
     // roster's untested test type as the real one. Require an actual value
     // in at least one date column before counting a test as present.
-    const dateKeys = keys.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(k));
+    const dateKeys = rawKeys.filter(k => /^\d{4}-\d{2}-\d{2}$/.test(normCsvKey(k)));
     const hasData = (testName) => rows.some(r => {
-      if (String(r['Test'] || '').trim().toLowerCase() !== testName) return false;
+      if (!isSpeedTest(r['Test'], testName)) return false;
       return dateKeys.some(k => String(r[k] ?? '').trim() !== '');
     });
     let subtype = null;
@@ -3156,7 +3837,7 @@ function switchToDetectedReportType(detected) {
     categorySelect.value = detected.category;
     categorySelect.dispatchEvent(new Event('change', { bubbles: true }));
   }
-  if (detected.category === 'speed_category' && detected.subtype) {
+  if ((detected.category === 'speed_category' || detected.category === 'force_category') && detected.subtype) {
     const radio = document.querySelector(`input[name="testType"][value="${detected.subtype}"]`);
     if (radio && !radio.checked) {
       radio.checked = true;
@@ -3183,12 +3864,19 @@ function loadSpeedData(data) {
 }
 
 function loadForceData(data) {
+  data.kind = isHawkinImtpHeaders(Object.keys(data.rows[0] || {}).map(normCsvKey)) ? 'imtp' : 'cmj';
+  data.source = data.kind === 'imtp' ? 'hawkin' : detectForceSource(data.rows);
+  if (data.source === 'vald') {
+    const jh = pickValdJumpHeightColumn(Object.keys(data.rows[0] || {}).map(normCsvKey));
+    data.jumpHeightMethod = jh ? jh.method : null;
+  }
   forceData = data;
+  updateForceSourceUi();
   // Clear any prior filter before scanning, so the range reflects the whole
   // new file rather than being constrained by the last file's dates.
   document.getElementById('forceStartDate').value = '';
   document.getElementById('forceEndDate').value = '';
-  const allRows = parseCmjRows(data.rows);
+  const allRows = data.kind === 'imtp' ? parseImtpRows(data.rows) : parseCmjRows(data.rows);
   if (allRows.length) {
     document.getElementById('forceStartDate').value = allRows[0].date;
     document.getElementById('forceEndDate').value = allRows[allRows.length - 1].date;
@@ -3196,6 +3884,15 @@ function loadForceData(data) {
   // A new file means a new roster — let the name auto-fill again.
   teamNameTouched = false;
   render();
+}
+
+// "Find this in" and the Detected label follow the loaded file's source.
+function updateForceSourceUi() {
+  const L = cmjLabels();
+  document.getElementById('forceFindThisIn').textContent = L.findThisIn;
+  const tag = document.getElementById('forceSourceLabel');
+  tag.textContent = forceData ? L.detected : '';
+  tag.style.display = forceData ? 'block' : 'none';
 }
 
 function routeDetectedData(data, detected) {
@@ -3223,7 +3920,7 @@ setupDropzone('dzSpeed', 'fileSpeed', 'dzSpeedFile', loadSpeedData, 'speed_categ
 setupDropzone('dzForce', 'fileForce', 'dzForceFile', loadForceData, 'force_category');
 ['forceStartDate', 'forceEndDate'].forEach(id => {
   document.getElementById(id).addEventListener('change', () => {
-    if (currentReportType === 'force') render();
+    if (currentReportType === 'force' || currentReportType === 'imtp') render();
   });
 });
 
@@ -3243,10 +3940,49 @@ function downloadCsvTemplate(rows, filename) {
 }
 
 document.getElementById('cmjTemplateBtn').addEventListener('click', () => {
+  // Segment must read "Countermovement Jump:1", ":2", ... — the Athlete Profile
+  // (Gas / Brakes) quadrants only use those standard trials. Braking velocity is
+  // negative in Hawkin exports; the report uses its absolute value.
   downloadCsvTemplate([
-    ['Name', 'Date', 'Time', 'Jump Height', 'Peak Relative Propulsive Power', 'mRSI'],
-    ['EXAMPLE - DELETE THIS ROW', '25/12/2026', '15:30:00', '18.5', '65.0', '0.55'],
+    ['Name', 'Date', 'Time', 'Segment', 'Jump Height', 'Peak Relative Propulsive Power', 'mRSI',
+     'Avg. Relative Propulsive Force', 'Avg. Propulsive Velocity', 'Avg. Relative Braking Force', 'Avg. Braking Velocity'],
+    ['EXAMPLE - DELETE THIS ROW', '25/12/2026', '15:30:00', 'Countermovement Jump:1', '18.5', '65.0', '0.55',
+     '215.0', '1.75', '205.0', '-1.00'],
   ], 'LEAD_CMJ_Data_Template.csv');
+});
+
+// One zip with all four sample CSVs, built in the browser from /samples.
+const SAMPLE_ZIP_FILES = [
+  'Sample Session Overview Report.csv',
+  'Sample Speed Report - 10-30 Yard.csv',
+  'Sample Speed Report - 5-10-5 Agility.csv',
+  'Sample Force Report - CMJ.csv',
+];
+
+async function downloadSampleZip(btn) {
+  const label = btn.textContent;
+  btn.disabled = true;
+  try {
+    if (typeof JSZip === 'undefined') throw new Error('Zip library unavailable');
+    const contents = await Promise.all(SAMPLE_ZIP_FILES.map(async (name) => {
+      const res = await fetch('samples/' + encodeURIComponent(name), { cache: 'no-cache' });
+      if (!res.ok) throw new Error('Could not load ' + name);
+      return res.arrayBuffer();
+    }));
+    const zip = new JSZip();
+    SAMPLE_ZIP_FILES.forEach((name, i) => zip.file(name, contents[i]));
+    const blob = await zip.generateAsync({ type: 'blob' });
+    downloadFile(new File([blob], 'LEAD_Sample_CSVs.zip', { type: 'application/zip' }));
+  } catch (err) {
+    btn.textContent = 'Could not load samples';
+    setTimeout(() => { btn.textContent = label; }, 4000);
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+document.querySelectorAll('.sampleZipBtn').forEach((btn) => {
+  btn.addEventListener('click', () => downloadSampleZip(btn));
 });
 
 document.getElementById('rosterTemplateBtn').addEventListener('click', () => {
@@ -3325,6 +4061,110 @@ accentPicker.addEventListener('input', () => {
   accentHex.value = accentPicker.value;
   applyAccent(accentPicker.value);
 });
+
+/* Custom accent color picker: opens with the Hex field first (the browser's own
+   picker can't be told which format to open in). It drives the same hidden
+   color input, so the accent logic above is unchanged. */
+(function () {
+  const row = accentPicker.parentElement;
+  const pop = document.createElement('div');
+  pop.className = 'cp-pop';
+  pop.setAttribute('role', 'dialog');
+  pop.setAttribute('aria-label', 'Accent color picker');
+  pop.innerHTML =
+    '<div class="cp-sv"><div class="cp-sv-thumb"></div></div>' +
+    '<input type="range" class="cp-hue" min="0" max="360" step="1" aria-label="Hue">' +
+    '<div class="cp-hex-row"><label for="cpHex">Hex</label>' +
+    '<input type="text" class="cp-hex" id="cpHex" maxlength="7" spellcheck="false" autocomplete="off"></div>';
+  row.appendChild(pop);
+  const sv = pop.querySelector('.cp-sv');
+  const thumb = pop.querySelector('.cp-sv-thumb');
+  const hue = pop.querySelector('.cp-hue');
+  const hexField = pop.querySelector('.cp-hex');
+  let h = 0, sat = 0, val = 0, queued = false;
+
+  function hexToHsv(hex) {
+    const r = parseInt(hex.slice(1, 3), 16) / 255, g = parseInt(hex.slice(3, 5), 16) / 255, b = parseInt(hex.slice(5, 7), 16) / 255;
+    const max = Math.max(r, g, b), min = Math.min(r, g, b), d = max - min;
+    let hh = 0;
+    if (d) {
+      if (max === r) hh = ((g - b) / d) % 6; else if (max === g) hh = (b - r) / d + 2; else hh = (r - g) / d + 4;
+      hh *= 60; if (hh < 0) hh += 360;
+    }
+    return { h: hh, s: max ? d / max : 0, v: max };
+  }
+  function hsvToHex(hh, ss, vv) {
+    const f = n => { const k = (n + hh / 60) % 6; return vv - vv * ss * Math.max(0, Math.min(k, 4 - k, 1)); };
+    const to = x => Math.round(x * 255).toString(16).padStart(2, '0');
+    return ('#' + to(f(5)) + to(f(3)) + to(f(1))).toUpperCase();
+  }
+  function paint() {
+    sv.style.background = 'linear-gradient(to top, #000, rgba(0,0,0,0)), linear-gradient(to right, #fff, hsl(' + h + ', 100%, 50%))';
+    thumb.style.left = (sat * 100) + '%';
+    thumb.style.top = ((1 - val) * 100) + '%';
+    hue.value = Math.round(h);
+  }
+  function commit() {
+    const hex = hsvToHex(h, sat, val);
+    hexField.value = hex;
+    accentPicker.value = hex;
+    accentPicker.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+  function commitSoon() {
+    if (queued) return;
+    queued = true;
+    requestAnimationFrame(() => { queued = false; commit(); });
+  }
+  function load(hex) {
+    const c = hexToHsv(hex);
+    h = c.h; sat = c.s; val = c.v;
+    hexField.value = hex.toUpperCase();
+    paint();
+  }
+  function openPop() {
+    load(accentPicker.value);
+    pop.classList.add('open');
+    hexField.focus();
+    hexField.select();
+  }
+  function closePop(refocus) {
+    if (!pop.classList.contains('open')) return;
+    pop.classList.remove('open');
+    if (refocus) accentPicker.focus();
+  }
+
+  accentPicker.addEventListener('click', e => {
+    e.preventDefault();
+    if (pop.classList.contains('open')) closePop(false); else openPop();
+  });
+
+  function fromPointer(e) {
+    const r = sv.getBoundingClientRect();
+    sat = Math.min(1, Math.max(0, (e.clientX - r.left) / r.width));
+    val = 1 - Math.min(1, Math.max(0, (e.clientY - r.top) / r.height));
+    paint();
+    commitSoon();
+  }
+  sv.addEventListener('pointerdown', e => { sv.setPointerCapture(e.pointerId); fromPointer(e); });
+  sv.addEventListener('pointermove', e => { if (sv.hasPointerCapture(e.pointerId)) fromPointer(e); });
+  hue.addEventListener('input', () => { h = Number(hue.value); paint(); commitSoon(); });
+  hexField.addEventListener('input', () => {
+    let v = hexField.value.trim();
+    if (!v.startsWith('#')) v = '#' + v;
+    if (/^#[0-9a-fA-F]{6}$/.test(v)) {
+      const c = hexToHsv(v);
+      h = c.h; sat = c.s; val = c.v;
+      paint();
+      accentPicker.value = v;
+      accentPicker.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+  hexField.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); closePop(true); } });
+  document.addEventListener('pointerdown', e => {
+    if (!pop.contains(e.target) && e.target !== accentPicker) closePop(false);
+  });
+  document.addEventListener('keydown', e => { if (e.key === 'Escape') closePop(true); });
+})();
 
 const swatchWrap = document.getElementById('presetSwatches');
 PRESETS.forEach(preset => {
@@ -3449,79 +4289,246 @@ document.getElementById('brandLogoRemove').addEventListener('click', () => {
 loadStoredBrandLogo();
 
 /* ---------------- Share Report (in-browser PDF, matching the print layout) ---------------- */
-let html2pdfLoadPromise = null;
-function ensureHtml2Pdf() {
-  if (window.html2pdf) return Promise.resolve();
-  if (html2pdfLoadPromise) return html2pdfLoadPromise;
-  html2pdfLoadPromise = new Promise((resolve, reject) => {
+const PDF_LIB_URLS = [
+  'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
+  'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
+];
+const pdfLibPromises = {};
+function loadScriptOnce(src) {
+  if (pdfLibPromises[src]) return pdfLibPromises[src];
+  pdfLibPromises[src] = new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = 'https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js';
+    s.src = src;
     s.onload = resolve;
-    s.onerror = () => { html2pdfLoadPromise = null; reject(new Error('Could not load the PDF library')); };
+    s.onerror = () => { delete pdfLibPromises[src]; reject(new Error('Could not load the PDF library')); };
     document.head.appendChild(s);
   });
-  return html2pdfLoadPromise;
+  return pdfLibPromises[src];
+}
+function ensurePdfLibs() {
+  return Promise.all(PDF_LIB_URLS.map(loadScriptOnce));
 }
 
 function sanitizeFilenamePart(s) {
   return String(s || '').trim().replace(/[^A-Za-z0-9]+/g, '_').replace(/^_+|_+$/g, '');
 }
 
-function buildReportFilename() {
-  const team = sanitizeFilenamePart(document.getElementById('teamName').value) || 'Report';
-  const title = sanitizeFilenamePart(document.getElementById('reportTitle').value);
-  return `${team}${title ? '_' + title : ''}.pdf`;
+const FILENAME_TEST_TYPES = {
+  force: 'Force Report-CMJ',
+  upper_body_power: 'Force Report-PlyoPU',
+  imtp: 'Force Report-IMTP',
+  speed10: 'Speed10',
+  speed30: 'Speed30',
+  agility: 'Agility',
+  training_summary: 'Team-Training-Report',
+};
+
+// Default file name: FirstInitialLastName_TestType_MM-DD (today's date). Team
+// reports have no athlete, so the team name stands in for the name part.
+function buildReportBaseName() {
+  const raw = document.getElementById('teamName').value.trim();
+  let who;
+  if (currentReportType !== 'training_summary' && getReportScope() === 'athlete') {
+    const parts = raw.split(/\s+/).filter(Boolean).map(w => w.replace(/[^A-Za-z0-9-]/g, '')).filter(Boolean);
+    who = parts.length > 1 ? parts[0][0].toUpperCase() + parts[parts.length - 1] : (parts[0] || '');
+  } else {
+    who = sanitizeFilenamePart(raw);
+  }
+  const d = new Date();
+  const date = String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+  return [who, FILENAME_TEST_TYPES[currentReportType], date].filter(Boolean).join('_');
 }
 
-// Mirrors the @media print rules for #report-wrap (see the print stylesheet
-// above) so the in-browser PDF matches the print-dialog layout exactly,
-// rather than capturing the on-screen card styling (border, rounded corners,
-// smaller padding).
-//
-// KNOWN LIMITATION (unresolved): html2canvas (which this PDF path is built
-// on) does not reliably capture this report's inline SVG charts — the
-// sparkline boxes on the metric cards can render blank/distorted in the
-// generated PDF, and in some runs an entire page captured blank, even
-// though everything renders correctly on screen and in the native print
-// dialog. This appeared intermittent across otherwise-identical runs.
-// Three fixes were tried and reverted, each worse than doing nothing:
-//   - foreignObjectRendering: true -> every page rendered fully blank.
-//   - Resolving SVG var()-based fill/stroke to literal colors pre-capture
-//     -> did not fix the charts and did not change the blank-page behavior.
-//   - Waiting on document.fonts.ready / img.decode() before capture
-//     -> hung indefinitely in this test environment.
-// Left as the plain baseline rather than shipping an unproven "fix". See
-// the PDF fidelity write-up delivered with this change for details.
-async function generateReportPdfFile() {
-  await ensureHtml2Pdf();
-  const el = document.getElementById('reportWrap');
-  const breakEls = el.querySelectorAll('.cmj-page-break');
+function buildReportFilename() {
+  return buildReportBaseName() + '.pdf';
+}
 
-  const prevBorder = el.style.border;
-  const prevRadius = el.style.borderRadius;
-  const prevPadding = el.style.padding;
+// The print dialog's "Save as PDF" uses the page title as its default file name.
+let titleBeforePrint = null;
+window.addEventListener('beforeprint', () => {
+  titleBeforePrint = document.title;
+  document.title = buildReportBaseName();
+});
+window.addEventListener('afterprint', () => {
+  if (titleBeforePrint !== null) { document.title = titleBeforePrint; titleBeforePrint = null; }
+});
+
+// Inline SVG charts don't survive html2canvas (it drops the CSS variables and the
+// page font and mis-scales them), so each one is rasterized here first with its
+// styles and the embedded Barlow SC font baked in, and swapped for a PNG while
+// the PDF is captured.
+const SVG_STYLE_PROPS = ['fill', 'fill-opacity', 'stroke', 'stroke-width', 'stroke-opacity', 'stroke-dasharray',
+  'stroke-linecap', 'stroke-linejoin', 'opacity', 'stop-color', 'stop-opacity', 'font-family', 'font-size',
+  'font-weight', 'letter-spacing', 'text-transform', 'text-anchor', 'dominant-baseline'];
+
+function embeddedFontFaceCss() {
+  let css = '';
+  for (const sheet of document.styleSheets) {
+    let rules;
+    try { rules = sheet.cssRules; } catch (e) { continue; }
+    for (const rule of rules) if (rule.type === CSSRule.FONT_FACE_RULE) css += rule.cssText + '\n';
+  }
+  return css;
+}
+
+function inlineSvgStyles(source, copy) {
+  const cs = getComputedStyle(source);
+  SVG_STYLE_PROPS.forEach(prop => copy.style.setProperty(prop, cs.getPropertyValue(prop)));
+  for (let i = 0; i < source.children.length; i++) inlineSvgStyles(source.children[i], copy.children[i]);
+}
+
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Could not rasterize chart'));
+    img.src = src;
+  });
+}
+
+async function rasterizeInlineSvgs(root) {
+  const swaps = [];
+  const fontCss = embeddedFontFaceCss();
+  for (const svg of root.querySelectorAll('svg')) {
+    const box = svg.getBoundingClientRect();
+    if (!box.width || !box.height) continue;
+    const copy = svg.cloneNode(true);
+    inlineSvgStyles(svg, copy);
+    copy.removeAttribute('style');
+    copy.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    copy.setAttribute('width', box.width);
+    copy.setAttribute('height', box.height);
+    const style = document.createElementNS('http://www.w3.org/2000/svg', 'style');
+    style.textContent = fontCss;
+    copy.insertBefore(style, copy.firstChild);
+    const xml = new XMLSerializer().serializeToString(copy);
+    const url = URL.createObjectURL(new Blob([xml], { type: 'image/svg+xml;charset=utf-8' }));
+    try {
+      const img = await loadImage(url);
+      const scale = 3;
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.round(box.width * scale);
+      canvas.height = Math.round(box.height * scale);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      const png = document.createElement('img');
+      png.src = canvas.toDataURL('image/png');
+      png.style.cssText = 'display:block;width:' + box.width + 'px;height:' + box.height + 'px;';
+      svg.parentNode.insertBefore(png, svg);
+      swaps.push({ svg, png, prevDisplay: svg.style.display });
+      svg.style.display = 'none';
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+  return () => swaps.forEach(({ svg, png, prevDisplay }) => { png.remove(); svg.style.display = prevDisplay; });
+}
+
+// Places a PDF page break only at safe spots: right before the report's own
+// page-break marker, or before a whole block (table row, card, title, footer),
+// never through the middle of one.
+const BREAK_BLOCKS = 'tr, .header, .page-title, .stat-strip, .cmj-metrics-grid, .cmj-notes-card, .cmj-hist-section, .cmj-fv-grid, .s-card, .footnote, .footer-line, .cmj-top5-grid';
+const UNBREAKABLE = '.s-card, .cmj-notes-card, .cmj-hist-card, .cmj-fv-grid, .cmj-metrics-grid, .stat-strip';
+
+function breakPositions(root, scale) {
+  const top = root.getBoundingClientRect().top;
+  const forced = [...root.querySelectorAll('.cmj-page-break')].map(e => (e.getBoundingClientRect().top - top) * scale);
+  const safe = [];
+  root.querySelectorAll(BREAK_BLOCKS).forEach(e => {
+    if (!e.getClientRects().length) return;
+    const inside = e.parentElement && e.parentElement.closest(UNBREAKABLE) && root.contains(e.parentElement.closest(UNBREAKABLE));
+    if (inside) return;
+    const prev = e.previousElementSibling;
+    if (!prev || prev.matches('.page-title, .page-subtitle, .cmj-page-break')) return;
+    safe.push((e.getBoundingClientRect().top - top) * scale);
+  });
+  return { forced, safe: safe.sort((a, b) => a - b) };
+}
+
+function planPages(total, pageH, forced, safe) {
+  const slices = [];
+  let y = 0;
+  while (total - y > 1) {
+    let end = y + pageH;
+    if (end >= total) {
+      end = total;
+    } else {
+      const forcedAt = forced.find(f => f > y + 1 && f <= end);
+      if (forcedAt) {
+        end = forcedAt;
+      } else {
+        const cut = safe.filter(c => c > y + pageH * 0.4 && c <= end).pop();
+        if (cut) end = cut;
+      }
+    }
+    slices.push([y, end]);
+    y = end;
+  }
+  return slices;
+}
+
+function cssColorToRgb(c) {
+  const m = String(c).match(/rgba?\(([^)]+)\)/);
+  if (!m) return [255, 255, 255];
+  const [r, g, b, a] = m[1].split(/[ ,\/]+/).filter(Boolean).map(Number);
+  return a === 0 ? [255, 255, 255] : [r, g, b];
+}
+
+// The report is captured once, laid out at the print width (8in wide, same
+// padding as the print stylesheet), then cut into letter pages here. The page is
+// scrolled to the top for the capture because html2canvas offsets everything by
+// the scroll position.
+async function generateReportPdfFile() {
+  await ensurePdfLibs();
+  const el = document.getElementById('reportWrap');
+  const breakEls = [...el.querySelectorAll('.cmj-page-break')];
+
+  const prevScrollX = window.scrollX;
+  const prevScrollY = window.scrollY;
+  window.scrollTo(0, 0);
+
+  const prev = { border: el.style.border, radius: el.style.borderRadius, padding: el.style.padding, width: el.style.width, maxWidth: el.style.maxWidth };
   el.style.border = 'none';
   el.style.borderRadius = '0';
   el.style.padding = '0.25in 0.5in 0.4in 0.5in';
-  breakEls.forEach(b => { b.style.breakBefore = 'page'; b.style.pageBreakBefore = 'always'; });
+  el.style.width = '8in';
+  el.style.maxWidth = 'none';
+  const prevBreakHeights = breakEls.map(b => b.style.height);
+  breakEls.forEach(b => { b.style.height = '0'; });
 
+  let restoreSvgs = () => {};
   try {
+    restoreSvgs = await rasterizeInlineSvgs(el);
+    const cssW = el.getBoundingClientRect().width;
+    const cssH = el.getBoundingClientRect().height;
+    const scale = Math.max(1, Math.min(2, Math.sqrt(14000000 / (cssW * cssH))));
+    const bg = cssColorToRgb(getComputedStyle(el).backgroundColor);
+    const { forced, safe } = breakPositions(el, scale);
+    const canvas = await html2canvas(el, { scale, useCORS: true, backgroundColor: null, scrollX: 0, scrollY: 0, windowWidth: document.documentElement.clientWidth, logging: false });
+
+    const pxPerIn = canvas.width / 8;
+    const slices = planPages(canvas.height, 10.5 * pxPerIn, forced, safe);
+    const pdf = new window.jspdf.jsPDF({ unit: 'in', format: 'letter', orientation: 'portrait' });
+    slices.forEach(([y0, y1], i) => {
+      if (i > 0) pdf.addPage();
+      pdf.setFillColor(bg[0], bg[1], bg[2]);
+      pdf.rect(0, 0, 8.5, 11, 'F');
+      const part = document.createElement('canvas');
+      part.width = canvas.width;
+      part.height = Math.round(y1 - y0);
+      part.getContext('2d').drawImage(canvas, 0, y0, canvas.width, part.height, 0, 0, canvas.width, part.height);
+      pdf.addImage(part.toDataURL('image/jpeg', 0.95), 'JPEG', 0.25, 0.25, 8, part.height / pxPerIn);
+    });
     const filename = buildReportFilename();
-    const opt = {
-      margin: 0.25,
-      filename,
-      image: { type: 'jpeg', quality: 0.98 },
-      html2canvas: { scale: 2, useCORS: true },
-      jsPDF: { unit: 'in', format: 'letter', orientation: 'portrait' },
-      pagebreak: { mode: ['css'], before: ['.cmj-page-break'] },
-    };
-    const blob = await html2pdf().set(opt).from(el).outputPdf('blob');
-    return new File([blob], filename, { type: 'application/pdf' });
+    return new File([pdf.output('blob')], filename, { type: 'application/pdf' });
   } finally {
-    el.style.border = prevBorder;
-    el.style.borderRadius = prevRadius;
-    el.style.padding = prevPadding;
-    breakEls.forEach(b => { b.style.breakBefore = ''; b.style.pageBreakBefore = ''; });
+    restoreSvgs();
+    el.style.border = prev.border;
+    el.style.borderRadius = prev.radius;
+    el.style.padding = prev.padding;
+    el.style.width = prev.width;
+    el.style.maxWidth = prev.maxWidth;
+    breakEls.forEach((b, i) => { b.style.height = prevBreakHeights[i]; });
+    window.scrollTo(prevScrollX, prevScrollY);
   }
 }
 
@@ -3556,6 +4563,7 @@ const REPORT_LABELS = {
   training_summary: 'Lumin Training Summary',
   force: 'CMJ Profile Report',
   upper_body_power: 'Plyo Push Up Report',
+  imtp: 'IMTP Report',
   speed10: 'Speed Report - 10 Yard Acceleration',
   speed30: 'Speed Report - 30 Yard Sprint',
   agility: 'Agility Report 5-10-5',
@@ -3566,12 +4574,13 @@ const REPORT_TEST_TYPE = {
   agility: '5-10-5 Agility Test',
 };
 const READY_TYPES = new Set(['training_summary', 'speed10', 'speed30', 'agility']);
-const SCOPE_TYPES = new Set(['force', 'upper_body_power', 'speed10', 'speed30', 'agility']);
+const SCOPE_TYPES = new Set(['force', 'upper_body_power', 'imtp', 'speed10', 'speed30', 'agility']);
 
 const CATEGORY_SUBTYPES = {
   force_category: [
     { value: 'force', label: 'CMJ Profile Report' },
     { value: 'upper_body_power', label: 'Plyo Push Up Report' },
+    { value: 'imtp', label: 'IMTP Report' },
   ],
   speed_category: [
     { value: 'speed10', label: '10 Yard Acceleration' },
@@ -3610,8 +4619,8 @@ function updateSpeedSourceInstruction() {
 
 function isReportReady(type, scope) {
   if (READY_TYPES.has(type)) return true;
-  // CMJ Profile Report is built for both athlete and team scopes.
-  if (type === 'force') return true;
+  // CMJ Profile Report and IMTP Report are built for both athlete and team scopes.
+  if (type === 'force' || type === 'imtp') return true;
   return false;
 }
 
@@ -3663,6 +4672,7 @@ function updateReadyState() {
   const isReady = isReportReady(val, scope);
 
   document.getElementById('controlsWrap').style.display = isReady ? 'grid' : 'none';
+  document.getElementById('teamSortRow').style.display = scope === 'team' ? 'block' : 'none';
   document.getElementById('reportWrap').style.display = isReady ? 'block' : 'none';
   document.getElementById('comingSoonPanel').style.display = isReady ? 'none' : 'block';
   document.getElementById('comingSoonTitle').textContent = `${REPORT_LABELS[val]} - Coming Soon`;
@@ -3675,11 +4685,12 @@ function updateReadyState() {
   document.getElementById('speedCompareToPanel').style.display = speedTeamMode ? 'block' : 'none';
   setPanelToggleVisible('speed', speedTeamMode);
 
-  document.getElementById('forceColumnWrap').style.display = (val === 'force') ? 'flex' : 'none';
+  document.getElementById('forceColumnWrap').style.display = (val === 'force' || val === 'imtp') ? 'flex' : 'none';
   const forceTeamMode = (val === 'force' && scope === 'team');
-  setPanelToggleVisible('force', forceTeamMode);
+  setPanelToggleVisible('force', (val === 'force' || val === 'imtp') && scope === 'team');
+  // Compare To (sex norms, chart scale) only applies to the CMJ report.
+  document.getElementById('cmjCompareToPanel').style.display = val === 'imtp' ? 'none' : 'block';
   document.getElementById('cmjTeamTestPanel').style.display = forceTeamMode ? 'block' : 'none';
-  document.getElementById('forceSpacer').style.display = forceTeamMode ? 'none' : 'block';
   // Compare To now hosts two different controls depending on scope — the axis
   // toggle only matters where there's a team of charts to share a scale across,
   // the sex toggle only matters where tier thresholds are being calculated.
@@ -3736,6 +4747,10 @@ document.getElementById('reportCategory').addEventListener('change', (e) => {
     r.addEventListener('change', (ev) => applyReportType(ev.target.value));
   });
   applyReportType(options[0].value);
+});
+
+document.querySelectorAll('input[name="teamSort"]').forEach(r => {
+  r.addEventListener('change', () => { if (isReportReady(currentReportType, getReportScope())) render(); });
 });
 
 document.querySelectorAll('input[name="reportScope"]').forEach(r => {
@@ -3819,10 +4834,22 @@ document.getElementById('luminModeToggle').addEventListener('change', (e) => {
   });
 });
 
-applyAccent('#B8933D');
+applyAccent('#C19B32');
 // Restore the saved theme before the first render so the report is drawn with
 // the right colors immediately rather than flashing light then switching.
 if (loadLuminPreference()) setLuminMode(true, { persist: false });
+(function () {
+  const sel = document.getElementById('reportCategory');
+  const radios = document.querySelectorAll('input[name="reportCategoryChoice"]');
+  radios.forEach(r => r.addEventListener('change', () => {
+    if (!r.checked || sel.value === r.value) return;
+    sel.value = r.value;
+    sel.dispatchEvent(new Event('change', { bubbles: true }));
+  }));
+  function sync() { radios.forEach(r => { r.checked = r.value === sel.value; }); }
+  sel.addEventListener('change', sync);
+  sync();
+})();
 document.getElementById('reportCategory').dispatchEvent(new Event('change'));
 </script>
 </body>
